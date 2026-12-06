@@ -2,7 +2,9 @@ import axios from "axios";
 import { store } from "../store";
 import { logout, setAccessToken } from "../slices/authSlice";
 
-const baseURL = (import.meta.env.REACT_APP_SERVER_URL || "").replace(/\/$/, "");
+const configuredServer = (import.meta.env.REACT_APP_SERVER_URL || "").replace(/\/$/, "");
+// Production is this repo on Vercel: the API is the same origin and uses Neon.
+const baseURL = import.meta.env.PROD ? "" : configuredServer;
 
 // Public endpoints must not receive stale access tokens or trigger a refresh.
 export const publicApi = axios.create({ baseURL });

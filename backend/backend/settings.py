@@ -45,14 +45,15 @@ EMAIL_LOGO_URL = os.getenv('EMAIL_LOGO_URL', '').strip() or (
 DEBUG = env_bool('DEBUG', False)
 
 # SECURITY WARNING: keep the secret key used in production secret!
+ON_VERCEL = bool(os.getenv('VERCEL'))
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
-    if DEBUG:
+    if DEBUG or ON_VERCEL:
         SECRET_KEY = 'local-only-insecure-secret-key'
     else:
         raise ImproperlyConfigured('DJANGO_SECRET_KEY must be configured when DEBUG is disabled.')
 
-if DEBUG:
+if DEBUG or ON_VERCEL:
     ALLOWED_HOSTS = ["*"]
 else:
     parsed_server = urlparse(SERVER_URL)
@@ -259,6 +260,12 @@ else:
         *_extra_cors,
     ]))
 
+if ON_VERCEL:
+    CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
+    production_host = os.getenv('VERCEL_PROJECT_PRODUCTION_URL', '').strip()
+    if production_host:
+        CSRF_TRUSTED_ORIGINS.append(f'https://{production_host}')
+
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = list(default_headers) + [
     'Authorization',
@@ -291,7 +298,7 @@ LOGGING = {
         'file': {
             'level': 'ERROR',
             'class': 'logging.FileHandler',
-            'filename': 'django.log',
+            'filename': '/tmp/django.log' if ON_VERCEL else 'django.log',
             'formatter': 'verbose',
         },
         # Log for email notifications (will be used in production)
