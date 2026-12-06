@@ -47,80 +47,14 @@ const steps = [
 ];
 
 const DEFAULT_CV_TEMPLATES = [
-  { id: "modern", name: "Modern Two-Column", description: "Clean layout with a skills sidebar." },
-  { id: "compact", name: "Compact Professional", description: "Concise, space-efficient two-column layout." },
-  { id: "centered", name: "Centered Sections", description: "Centered profile with shaded section bars." },
-  { id: "developer", name: "Developer Standard", description: "Technical resume with prominent skills." },
-  { id: "classic", name: "Classic Serif", description: "Traditional single-column typography." },
+  { id: "modern", name: "Modern" },
+  { id: "compact", name: "Compact" },
+  { id: "centered", name: "Centered" },
+  { id: "developer", name: "Developer" },
+  { id: "classic", name: "Classic" },
 ];
 
-const TemplatePreview = ({ templateId }) => {
-  const line = (width = "w-full", color = "bg-slate-200") => (
-    <div className={`h-1 ${width} ${color} rounded-full`} />
-  );
-
-  if (templateId === "modern" || templateId === "compact") {
-    return (
-      <div className={`aspect-[0.8] w-full rounded-md border border-slate-200 bg-white p-2 ${templateId === "compact" ? "space-y-1" : "space-y-2"}`} aria-hidden="true">
-        <div className="flex justify-between gap-2">
-          <div className="w-2/3 space-y-1">
-            {line("w-4/5", templateId === "compact" ? "bg-slate-700" : "bg-slate-800")}
-            {line("w-1/2", "bg-slate-400")}
-            {line("w-full")}
-          </div>
-          <div className="w-1/3 space-y-1">{line()}{line("w-4/5")}{line("w-3/4")}</div>
-        </div>
-        <div className="grid grid-cols-[2fr_1fr] gap-2 pt-1">
-          <div className="space-y-1.5">
-            {line("w-2/3", templateId === "compact" ? "bg-slate-700" : "bg-sky-500")}
-            {line()}{line("w-5/6")}{line("w-4/5")}{line()}{line("w-3/4")}
-          </div>
-          <div className="space-y-1.5">
-            {line("w-3/4", templateId === "compact" ? "bg-slate-700" : "bg-sky-500")}
-            {line("w-4/5")}{line("w-2/3")}{line("w-3/4")}{line("w-4/5")}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (templateId === "centered") {
-    return (
-      <div className="aspect-[0.8] w-full rounded-md border border-slate-200 bg-white p-2 space-y-2" aria-hidden="true">
-        <div className="mx-auto w-2/3 space-y-1 pt-1">{line("w-full", "bg-slate-700")}{line("w-4/5 mx-auto", "bg-slate-300")}</div>
-        {[0, 1, 2, 3].map((item) => (
-          <div key={item} className="space-y-1">
-            {line("w-full", "bg-slate-300")}{line("w-11/12")}{line("w-4/5")}
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (templateId === "developer") {
-    return (
-      <div className="aspect-[0.8] w-full rounded-md border border-slate-200 bg-white p-2 space-y-2" aria-hidden="true">
-        <div className="space-y-1">{line("w-3/4", "bg-slate-800")}{line("w-1/2", "bg-slate-400")}</div>
-        {[0, 1, 2, 3].map((item) => (
-          <div key={item} className="space-y-1">
-            {line("w-2/5", "bg-blue-500")}{line()}{line("w-5/6")}
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <div className="aspect-[0.8] w-full rounded-md border border-slate-200 bg-white p-2 font-serif space-y-2" aria-hidden="true">
-      <div className="mx-auto w-2/3 space-y-1 pt-1">{line("w-4/5 mx-auto", "bg-slate-700")}{line("w-full", "bg-slate-400")}</div>
-      {[0, 1, 2, 3].map((item) => (
-        <div key={item} className="space-y-1">
-          {line("w-1/3", "bg-slate-600")}{line()}{line("w-11/12")}
-        </div>
-      ))}
-    </div>
-  );
-};
+const templateLabel = (template) => template.name.split(" ")[0];
 
 const MAX_FILE_SIZE_MB = 5;
 const ALLOWED_TYPES = [
@@ -405,11 +339,9 @@ const MakeCv = () => {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-6 items-start">
-        <div className="order-2 lg:order-2 space-y-3">
-          <h2 className="text-xl font-bold">How It Works</h2>
-
-          {/* How It Works Steps Card */}
+        <div className="order-2 lg:order-2">
           <div className={`p-6 sm:p-8 ${cardClass}`}>
+            <h2 className="text-xl font-bold mb-5">How It Works</h2>
             <ol className="space-y-5">
               {steps.map(({ title, description, icon: StepIcon }, index) => (
                 <li key={title} className="flex items-start gap-4">
@@ -432,9 +364,9 @@ const MakeCv = () => {
         </div>
 
       {/* CV Upload Form Card */}
-        <div className="order-1 lg:order-1 space-y-3">
-          <h2 className="text-xl font-bold">Create Your Tailored CV</h2>
+        <div className="order-1 lg:order-1">
           <section className={`p-6 sm:p-8 ${cardClass}`}>
+          <h2 className="text-xl font-bold mb-5">Create Your Tailored CV</h2>
 
         <form className="space-y-5" onSubmit={handleUpload}>
           <fieldset className="space-y-2">
@@ -553,9 +485,8 @@ const MakeCv = () => {
           </div>
 
           <fieldset className="space-y-2">
-            <legend className={labelClass}>Resume Template</legend>
-            <p className={`text-xs ${mutedText}`}>Choose the visual layout for your generated resume.</p>
-            <div role="group" aria-label="Resume templates" className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <legend className={labelClass}>Template</legend>
+            <div role="group" aria-label="Resume templates" className="flex flex-wrap gap-2">
               {cvTemplates.map((template) => {
                 const isSelected = selectedTemplateId === template.id;
                 return (
@@ -567,22 +498,15 @@ const MakeCv = () => {
                       setSelectedTemplateId(template.id);
                       localStorage.setItem("cvTemplateId", template.id);
                     }}
-                    className={`rounded-xl border p-2 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 ${
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 ${
                       isSelected
-                        ? "bg-red-500/[0.15]"
+                        ? "bg-red-500 text-white"
                         : isDark
-                          ? "border-white/10 hover:border-white/25"
-                          : "border-slate-200 hover:border-slate-400"
+                          ? "bg-white/10 text-gray-200 hover:bg-white/15"
+                          : "bg-white text-slate-800 hover:bg-slate-50"
                     }`}
                   >
-                    <TemplatePreview templateId={template.id} />
-                    <span className={`mt-2 block text-xs font-semibold leading-snug ${isDark ? "text-white" : "text-slate-900"}`}>
-                      {template.name}
-                    </span>
-                    {isSelected && <span className="mt-1 block text-xs font-semibold text-red-500">Selected</span>}
-                    <span className={`mt-1 block text-[11px] leading-snug ${mutedText}`}>
-                      {template.description}
-                    </span>
+                    {templateLabel(template)}
                   </button>
                 );
               })}
@@ -717,7 +641,7 @@ const MakeCv = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.2, ease: "easeOut" }}
-                className={`rounded-2xl p-5 sm:p-6 space-y-3 ${
+                className={`rounded-2xl p-5 sm:p-6 space-y-4 ${
                   isDark
                     ? "bg-emerald-500/10"
                     : "bg-emerald-50"
@@ -725,27 +649,36 @@ const MakeCv = () => {
               >
                 <div className="flex items-center gap-3 text-base font-bold text-emerald-500">
                   <CheckCircle2 className="w-6 h-6 shrink-0" />
-                  <span>{previewResult.message}</span>
+                  <h3>CV preview</h3>
                 </div>
-                <div className={`flex flex-wrap gap-5 text-sm ${mutedText}`}>
-                  <span>Words: <strong>{previewResult.word_count}</strong></span>
-                  <span>Characters: <strong>{previewResult.char_count}</strong></span>
-                  <span>LinkedIn detected: <strong>{previewResult.has_linkedin ? "Yes" : "No"}</strong></span>
-                  <span>GitHub detected: <strong>{previewResult.has_github ? "Yes" : "No"}</strong></span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    ["Words", previewResult.word_count],
+                    ["Characters", previewResult.char_count],
+                    ["LinkedIn", previewResult.has_linkedin ? "Yes" : "No"],
+                    ["GitHub", previewResult.has_github ? "Yes" : "No"],
+                  ].map(([label, value]) => (
+                    <div key={label} className={`rounded-xl px-3 py-2.5 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
+                      <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>{label}</p>
+                      <p className="mt-1 text-sm font-bold">{value}</p>
+                    </div>
+                  ))}
                 </div>
                 {previewResult.sections_found?.length > 0 && (
-                  <p className={`text-sm ${mutedText}`}>
-                    Sections found: <strong>{previewResult.sections_found.join(", ")}</strong>
-                  </p>
+                  <div className={`rounded-xl px-3 py-2.5 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
+                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>Sections</p>
+                    <p className="mt-1 text-sm font-semibold">{previewResult.sections_found.join(", ")}</p>
+                  </div>
                 )}
                 {previewResult.cv?.personal?.full_name && (
-                  <p className={`text-sm ${mutedText}`}>
-                    Name read from file: <strong>{previewResult.cv.personal.full_name}</strong>
-                  </p>
+                  <div className={`rounded-xl px-3 py-2.5 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
+                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>Name</p>
+                    <p className="mt-1 text-sm font-semibold">{previewResult.cv.personal.full_name}</p>
+                  </div>
                 )}
                 {previewResult.improvements?.length > 0 && (
                   <div className={`rounded-xl p-4 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
-                    <h3 className={`text-sm font-bold mb-2 ${isDark ? "text-white" : "text-slate-900"}`}>
+                    <h3 className={`text-[11px] font-semibold uppercase tracking-wider mb-2 ${mutedText}`}>
                       Suggested improvements
                     </h3>
                     <ul className={`list-disc pl-5 space-y-1 text-sm ${mutedText}`}>

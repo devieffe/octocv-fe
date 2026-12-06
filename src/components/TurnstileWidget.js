@@ -26,7 +26,7 @@ const TurnstileWidget = ({ onVerify, className = "" }) => {
         try {
           window.turnstile.remove(widgetIdRef.current);
         } catch {
-          // ignore
+          // A widget that already unmounted can throw; keep going.
         }
         widgetIdRef.current = null;
       }
@@ -66,7 +66,7 @@ const TurnstileWidget = ({ onVerify, className = "" }) => {
           try {
             window.turnstile.remove(widgetIdRef.current);
           } catch {
-            // ignore
+            // Script load cleanup: the widget may already be gone.
           }
           widgetIdRef.current = null;
         }
@@ -79,7 +79,7 @@ const TurnstileWidget = ({ onVerify, className = "" }) => {
         try {
           window.turnstile.remove(widgetIdRef.current);
         } catch {
-          // ignore
+          // Effect teardown: removal can fail after Turnstile has reset.
         }
         widgetIdRef.current = null;
       }

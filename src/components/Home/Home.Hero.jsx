@@ -82,7 +82,7 @@ const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass
     aria-hidden="true"
   >
     <div className="relative z-[60] w-full max-w-[min(100%,340px)] sm:max-w-[460px] md:max-w-[500px] lg:max-w-[690px] -translate-x-[20px] translate-y-[20px] flex items-center justify-center">
-      <div className={`hero-picture-circle relative z-[80] w-full aspect-square rounded-full overflow-hidden flex items-center justify-center lg:-translate-y-[30px] ${isDark ? "hero-picture-circle--dark" : "hero-picture-circle--light"}`}>
+      <div className={`hero-picture-circle relative z-[80] w-full aspect-square rounded-full overflow-hidden flex items-center justify-center translate-y-[20px] lg:-translate-y-[10px] ${isDark ? "hero-picture-circle--dark" : "hero-picture-circle--light"}`}>
         <img
           src={myImage}
           alt="Career professional — OctoCV platform user"
@@ -193,6 +193,7 @@ const Hero = () => {
         <div className={`hero-dots-overlay absolute inset-0 z-10 ${isDark ? "hero-dots-overlay--dark" : "hero-dots-overlay--light"}`} />
         <div className={`hero-ambient-glow hero-ambient-glow--two absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full blur-3xl z-0 ${isDark ? "bg-slate-400/10" : "bg-slate-400/20"}`} />
         <div className={`hero-ambient-glow hero-ambient-glow--three absolute top-1/4 left-1/4 w-64 h-64 rounded-full blur-3xl z-0 ${isDark ? "bg-slate-500/10" : "bg-slate-400/15"}`} />
+        <div className={`absolute top-0 left-0 right-0 h-16 z-20 ${isDark ? "bg-slate-950" : "bg-white"}`} />
         <div className={`absolute top-16 left-0 right-0 h-[200px] bg-gradient-to-b to-transparent z-[15] ${isDark ? "from-slate-950" : "from-white"}`} />
       </div>
 

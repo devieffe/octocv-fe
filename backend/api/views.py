@@ -508,13 +508,13 @@ class ChangePasswordView(APIView):
             return Response({'error': 'Incorrect current password'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Validate new password
+        # Check the replacement password against Django's validators.
         try:
             validate_password(new_password, user)
         except DjangoValidationError as e:
             raise ValidationError({'password': e.messages})
 
-        # Set and save new password
+        # Store the replacement password on the signed-in account.
         user.set_password(new_password)
         user.save()
         return Response({'message': 'Password changed successfully'
@@ -563,13 +563,13 @@ class PasswordResetConfirmView(APIView):
             return Response({'error': 'Invalid or expired token'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Validate new password
+        # Check the reset password against Django's validators.
         try:
             validate_password(new_password, user)
         except DjangoValidationError as e:
             raise ValidationError({'password': e.messages})
 
-        # Set and save new password
+        # Store the reset password after the token has been accepted.
         user.set_password(new_password)
         user.save()
         return Response({'message': 'Password has been reset successfully'
