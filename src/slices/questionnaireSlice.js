@@ -44,8 +44,17 @@ const questionnaireSlice = createSlice({
         quiz.readyForNextChapter = false;
       }
     },
+
+    resetAllQuizzes: (state) => {
+      Object.values(state.quizzes).forEach((quiz) => {
+        quiz.currentQuestionIndex = 0;
+        quiz.completed = false;
+        quiz.answers = [];
+        quiz.readyForNextChapter = false;
+      });
+    },
   },
 });
 
-export const { answerQuestion, resetQuiz } = questionnaireSlice.actions;
+export const { answerQuestion, resetQuiz, resetAllQuizzes } = questionnaireSlice.actions;
 export default questionnaireSlice.reducer;

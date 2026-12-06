@@ -13,28 +13,52 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
+from urllib.parse import parse_qsl, unquote, urlparse
 import os
 from corsheaders.defaults import default_headers
+from django.core.exceptions import ImproperlyConfigured
 
-load_dotenv()
-
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-SERVER_URL = os.getenv('SERVER_URL')
+# Neon credentials are kept in the ignored frontend-local environment file.
+# An explicit process environment always takes precedence over either file.
+load_dotenv(os.getenv('OCTOCV_NEON_ENV_FILE') or BASE_DIR.parent / '.env.local')
+load_dotenv(BASE_DIR / '.env')
+
+
+def env_bool(name, default=False):
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+SERVER_URL = os.getenv('SERVER_URL', 'http://localhost:8000/')
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+EMAIL_LOGO_URL = os.getenv('EMAIL_LOGO_URL', '').strip() or (
+    f"{FRONTEND_URL.rstrip('/')}/static/logo.png"
+)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+DEBUG = env_bool('DEBUG', False)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'local-only-insecure-secret-key'
+    else:
+        raise ImproperlyConfigured('DJANGO_SECRET_KEY must be configured when DEBUG is disabled.')
 
 if DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
-    ALLOWED_HOSTS = [SERVER_URL]
+    parsed_server = urlparse(SERVER_URL)
+    allowed_host = parsed_server.hostname
+    extra_hosts = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()]
+    ALLOWED_HOSTS = list(dict.fromkeys(host for host in (allowed_host, *extra_hosts) if host))
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -75,6 +99,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -82,7 +107,6 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
 ]
 
 ROOT_URLCONF = 'backend.urls'
@@ -106,19 +130,31 @@ TEMPLATES = [
 WSGI_APPLICATION = 'backend.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/5.1/ref/settings/#databases
-
-DATABASES = {
-    'default': {
+# A single application database: Neon Postgres when configured, SQLite for
+# local development or an explicitly selected migration source.
+database_url = (os.getenv('DATABASE_URL_UNPOOLED') if env_bool('OCTOCV_USE_UNPOOLED')
+                else os.getenv('DATABASE_URL'))
+if env_bool('OCTOCV_USE_UNPOOLED') and os.getenv('DATABASE_URL') and not database_url and not env_bool('USE_SQLITE'):
+    raise ImproperlyConfigured('DATABASE_URL_UNPOOLED is required for direct database connections.')
+if database_url and not env_bool('USE_SQLITE'):
+    parsed_database = urlparse(database_url)
+    if parsed_database.scheme not in {'postgres', 'postgresql'} or not parsed_database.hostname:
+        raise ImproperlyConfigured('DATABASE_URL must be a PostgreSQL connection URL.')
+    DATABASES = {'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv("DB_NAME"),
-        'USER': os.getenv('DB_USER'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': os.getenv('DB_HOST'),
-        'PORT': os.getenv('DB_PORT')
-    }
-}
+        'NAME': unquote(parsed_database.path.lstrip('/')),
+        'USER': unquote(parsed_database.username or ''),
+        'PASSWORD': unquote(parsed_database.password or ''),
+        'HOST': parsed_database.hostname,
+        'PORT': parsed_database.port or 5432,
+        'OPTIONS': dict(parse_qsl(parsed_database.query)),
+        'CONN_MAX_AGE': 0,
+    }}
+else:
+    DATABASES = {'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': os.getenv('SQLITE_PATH') or BASE_DIR / 'db.sqlite3',
+    }}
 
 
 # Password validation
@@ -157,35 +193,73 @@ USE_TZ = True
 
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'frontend', 'build', 'static'),
-]
-TEMPLATES[0]['DIRS'] = [
-    os.path.join(BASE_DIR, 'frontend', 'build')
-]
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+_frontend_static = os.path.join(BASE_DIR, 'frontend', 'build', 'static')
+_project_root = BASE_DIR.parent
+_root_frontend_static = os.path.join(_project_root, 'build', 'static')
+if os.path.isdir(_frontend_static):
+    STATICFILES_DIRS = [_frontend_static]
+elif os.path.isdir(_root_frontend_static):
+    STATICFILES_DIRS = [_root_frontend_static]
+else:
+    STATICFILES_DIRS = []
+
+_frontend_build = os.path.join(BASE_DIR, 'frontend', 'build')
+_root_frontend_build = os.path.join(_project_root, 'build')
+if os.path.isdir(_frontend_build):
+    TEMPLATES[0]['DIRS'] = [_frontend_build]
+elif os.path.isdir(_root_frontend_build):
+    TEMPLATES[0]['DIRS'] = [_root_frontend_build]
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@octocv.local")
+EMAIL_NOTIFICATIONS_ENABLED = env_bool("EMAIL_NOTIFICATIONS_ENABLED", False)
+EMAIL_VERIFICATION_REQUIRED = env_bool("EMAIL_VERIFICATION_REQUIRED", False)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "20"))
+smtp_configured = bool(EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+EMAIL_BACKEND = (
+    (os.getenv("EMAIL_BACKEND") or (
+        "django.core.mail.backends.smtp.EmailBackend"
+        if smtp_configured
+        else "django.core.mail.backends.console.EmailBackend"
+    ))
+    if EMAIL_NOTIFICATIONS_ENABLED
+    else "django.core.mail.backends.dummy.EmailBackend"
+)
 
-MOTIVATION_WEIGHTS = os.getenv('MOTIVATION_WEIGHTS')
-LITERACY_CORRECT_ANSWERS = os.getenv('LITERACY_CORRECT_ANSWERS')
-LOGIC_CORRECT_ANSWERS = os.getenv('LOGIC_CORRECT_ANSWERS')
+MOTIVATION_WEIGHTS = os.getenv('MOTIVATION_WEIGHTS') or '[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]'
+LITERACY_CORRECT_ANSWERS = os.getenv('LITERACY_CORRECT_ANSWERS') or '["B", "C", "C", "B", "D", "B", "B", "A", "C", "C"]'
+LOGIC_CORRECT_ANSWERS = os.getenv('LOGIC_CORRECT_ANSWERS') or '["B", "B", "B", "B", "A", "A", "B", "C", "C", "C"]'
 
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
 else:
     CORS_ALLOW_ALL_ORIGINS = False
-    CORS_ALLOWED_ORIGINS = [
+    _extra_cors = [o.strip().rstrip('/') for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+    CORS_ALLOWED_ORIGINS = list(dict.fromkeys([
         SERVER_URL.rstrip('/'),
-    ]
+        FRONTEND_URL.rstrip('/'),
+        *_extra_cors,
+    ]))
 
-CORS_ALLOWS_CREDENTIALS = True
+CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = list(default_headers) + [
     'Authorization',
     'Content-Type',

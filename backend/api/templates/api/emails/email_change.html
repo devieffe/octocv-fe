@@ -1,0 +1,6 @@
+{% extends "api/emails/base.html" %}
+{% block preheader %}Confirm the new email address for your OctoCV account.{% endblock %}
+{% block heading %}Confirm your new email{% endblock %}
+{% block intro %}We received a request to change your OctoCV account email to <strong style="color:#0f172a;">{{ new_email }}</strong>. Confirm the new address to finish the change.{% endblock %}
+{% block action_label %}Confirm new email{% endblock %}
+{% block note %}<p style="margin:0;color:#64748b;font-size:13px;line-height:21px;">This confirmation link expires in 24 hours. If you didn’t request this change, ignore this email; your account email will remain unchanged.</p>{% endblock %}

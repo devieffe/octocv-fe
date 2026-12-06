@@ -1,0 +1,13 @@
+OctoCV
+Confirm your email
+
+{% if first_name %}Hi {{ first_name }},{% else %}Hello,{% endif %}
+
+Welcome to OctoCV. Confirm your email address to activate your account and start building your next career step.
+
+This confirmation link expires in 2 hours. If you didn’t create an OctoCV account, you can ignore this email.
+
+— OctoCV
+
+Confirm your email by opening this link:
+{{ action_url }}

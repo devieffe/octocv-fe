@@ -1,6 +1,20 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useState } from "react";
 
 const ThemeContext = createContext({ theme: "dark", toggleTheme: () => {} });
+const themePalette = {
+  dark: {
+    rootBackground: "#020617",
+    appBackground: "#020617",
+    foreground: "#f8fafc",
+    colorScheme: "dark",
+  },
+  light: {
+    rootBackground: "#ffffff",
+    appBackground: "#f8fafc",
+    foreground: "#0f172a",
+    colorScheme: "light",
+  },
+};
 
 const readCookie = (name) => {
   const m = document.cookie.match(new RegExp("(^|;)\\s*" + name + "=([^;]+)"));
@@ -15,36 +29,46 @@ const writeCookie = (name, value) => {
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     try {
-      return (
+      const savedTheme =
         localStorage.getItem("octocv_theme") ||
-        readCookie("octocv_theme") ||
-        (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
-      );
+        readCookie("octocv_theme");
+      if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
+      return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     } catch {
       return "dark";
     }
   });
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    document.documentElement.style.colorScheme = theme === "dark" ? "dark" : "light";
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const colors = themePalette[theme];
+    root.classList.add("theme-switching");
+    root.setAttribute("data-theme", theme);
+    root.style.colorScheme = colors.colorScheme;
+    root.style.backgroundColor = colors.rootBackground;
 
-    const rootBackground = theme === "dark" ? "#020617" : "#ffffff";
-    const rootColor = theme === "dark" ? "#f8fafc" : "#0f172a";
-
-    document.body.style.backgroundColor = rootBackground;
-    document.body.style.color = rootColor;
-    document.body.style.transition = "background-color 0.45s ease, color 0.45s ease";
+    document.body.style.backgroundColor = colors.rootBackground;
+    document.body.style.color = colors.foreground;
+    document.body.style.removeProperty("transition");
 
     const metaThemeColor = document.querySelector("meta[name='theme-color']:not([media])");
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute("content", rootBackground);
-    }
+    if (metaThemeColor) metaThemeColor.setAttribute("content", colors.rootBackground);
 
     try {
       localStorage.setItem("octocv_theme", theme);
       writeCookie("octocv_theme", theme);
     } catch (_) {}
+
+    // Apply the new colors without animating each route/component independently.
+    void root.offsetHeight;
+    const transitionTimer = window.setTimeout(() => {
+      root.classList.remove("theme-switching");
+    }, 50);
+
+    return () => {
+      window.clearTimeout(transitionTimer);
+      root.classList.remove("theme-switching");
+    };
   }, [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
@@ -55,9 +79,8 @@ export function ThemeProvider({ children }) {
         className="app-shell"
         data-theme={theme}
         style={{
-          backgroundColor: theme === "dark" ? "#020617" : "#f8fafc",
-          color: theme === "dark" ? "#f8fafc" : "#0f172a",
-          transition: "background-color 0.45s ease, color 0.45s ease, opacity 0.45s ease",
+          backgroundColor: themePalette[theme].appBackground,
+          color: themePalette[theme].foreground,
         }}
       >
         {children}

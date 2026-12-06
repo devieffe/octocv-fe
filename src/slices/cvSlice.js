@@ -3,7 +3,7 @@ import { createSlice } from "@reduxjs/toolkit";
 const initialState = {
   careerPath: "",
   questionnaireAnswers: {},
-  aiGeneratedCV: null,
+  generatedCV: null,
   isProcessing: false,
 };
 
@@ -20,12 +20,12 @@ const cvSlice = createSlice({
     setProcessing: (state, action) => {
       state.isProcessing = action.payload;
     },
-    setAiGeneratedCV: (state, action) => {
-      state.aiGeneratedCV = action.payload;
+    setGeneratedCV: (state, action) => {
+      state.generatedCV = action.payload;
       state.isProcessing = false;
     },
   },
 });
 
-export const { setCareerPath, setQuestionnaireAnswers, setProcessing, setAiGeneratedCV } = cvSlice.actions;
+export const { setCareerPath, setQuestionnaireAnswers, setProcessing, setGeneratedCV } = cvSlice.actions;
 export default cvSlice.reducer;

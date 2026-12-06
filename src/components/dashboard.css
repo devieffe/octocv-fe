@@ -1,0 +1,87 @@
+/* The app uses surface contrast and spacing instead of hairline borders. */
+.dashboard-shell :is(.border, .border-t, .border-r, .border-b, .border-l) {
+  border-width: 0;
+}
+
+:is(.dashboard-shell, .dashboard-dialog) :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #f97070 !important;
+  outline-offset: 3px;
+}
+
+:is(.dashboard-shell, .dashboard-dialog) {
+  --dashboard-quiet: #e2e8f0;
+  --dashboard-quiet-hover: #cbd5e1;
+  --dashboard-input: #fff;
+  --dashboard-surface: #f1f5f9;
+  --dashboard-inset: #e8eef5;
+  --dashboard-muted: #475569;
+  --dashboard-danger: #a52830;
+}
+
+[data-theme="dark"] :is(.dashboard-shell, .dashboard-dialog) {
+  --dashboard-quiet: #1e293b;
+  --dashboard-quiet-hover: #334155;
+  --dashboard-input: #1e293b;
+  --dashboard-surface: #020617;
+  --dashboard-inset: #111c30;
+  --dashboard-muted: #aeb9cb;
+  --dashboard-danger: #fcb3b3;
+}
+
+.dashboard-muted { color: var(--dashboard-muted); }
+.dashboard-quiet { background: var(--dashboard-quiet); }
+.dashboard-quiet:hover:not(:disabled) { background: var(--dashboard-quiet-hover); }
+.dashboard-danger { color: var(--dashboard-danger); }
+.dashboard-surface { background: var(--dashboard-surface); }
+.dashboard-inset { background: var(--dashboard-inset); }
+.dashboard-summary { list-style: none; }
+.dashboard-summary::-webkit-details-marker { display: none; }
+
+.dashboard-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  transition: background-color 160ms ease;
+}
+
+.dashboard-button:disabled { opacity: 0.5; }
+.dashboard-primary { background: #b6333b; color: #fff; }
+.dashboard-primary:hover:not(:disabled) { background: #9d2931; }
+
+.dashboard-shell .dashboard-input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--dashboard-input);
+  font-size: 1rem;
+}
+
+.dashboard-shell .dashboard-input-with-action { padding-right: 2.75rem; }
+
+.dashboard-shell .dashboard-card {
+  border-radius: 1.5rem;
+}
+
+.dashboard-shell .dashboard-heading {
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.dashboard-shell .dashboard-interactive {
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+@media (hover: hover) {
+  .dashboard-shell .dashboard-interactive:hover {
+    transform: translateY(-2px);
+  }
+}

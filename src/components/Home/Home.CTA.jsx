@@ -2,14 +2,18 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
+import { useSelector } from "react-redux";
 import { useTheme } from "../../context/ThemeContext";
+import { selectDashboardPath, selectIsAuthenticated } from "../../slices/authSlice";
 
 const CTA = () => {
   const { theme } = useTheme();
+  const isAuthenticated = useSelector(selectIsAuthenticated);
+  const dashboardPath = useSelector(selectDashboardPath);
   const isDark = theme === "dark";
 
   return (
-    <section aria-labelledby="cta-heading" className={isDark ? "py-28 relative overflow-hidden bg-gradient-to-b from-[#020617] via-[#0b1220] to-black" : "py-28 relative overflow-hidden bg-gradient-to-b from-slate-100 via-slate-200 to-white"}>
+    <section aria-labelledby="cta-heading" className={isDark ? "pt-10 pb-20 sm:pt-12 sm:pb-24 relative overflow-hidden bg-gradient-to-b from-[#020617] via-[#0b1220] to-[#020617]" : "pt-10 pb-20 sm:pt-12 sm:pb-24 relative overflow-hidden bg-gradient-to-b from-slate-100 via-slate-200 to-white"}>
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[40rem] h-[20rem] bg-red-600/8 rounded-full blur-3xl" />
       </div>
@@ -22,7 +26,7 @@ const CTA = () => {
           className="px-0 py-0"
         >
           <motion.h2 id="cta-heading" className={isDark ? "text-4xl sm:text-6xl font-black text-white mb-6" : "text-4xl sm:text-6xl font-black text-slate-900 mb-6"}>
-            Ready to re/start<br />your <span className="text-red-500">career?</span>
+            Ready to re-start<br />your <span className="text-red-500">career?</span>
           </motion.h2>
           <motion.p className={isDark ? "text-gray-400 text-xl mb-10 max-w-2xl mx-auto" : "text-slate-600 text-xl mb-10 max-w-2xl mx-auto"}>
             Join professionals who use OctoCV to build streamlined CVs to find
@@ -36,10 +40,10 @@ const CTA = () => {
               Get started <ArrowRight size={20} aria-hidden="true" />
             </Link>
             <Link
-              to="/login"
+              to={isAuthenticated ? dashboardPath : "/login"}
               className={`hero-cta hero-cta-secondary inline-flex items-center justify-center gap-2 px-8 py-4 font-semibold rounded-xl transition-opacity duration-200 ${isDark ? "hero-cta-secondary--dark text-white" : "hero-cta-secondary--light text-slate-900"}`}
             >
-              Sign in
+              {isAuthenticated ? "Dashboard" : "Sign in"}
             </Link>
           </motion.div>
           <motion.p className={isDark ? "text-gray-600 text-sm mt-6" : "text-slate-500 text-sm mt-6"}>

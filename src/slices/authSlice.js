@@ -34,6 +34,17 @@ const authSlice = createSlice({
       localStorage.setItem("refresh_token", action.payload.refreshToken);
       localStorage.setItem("is_staff", JSON.stringify(user?.is_staff));
     },
+    updateUser: (state, action) => {
+      state.user = { ...(state.user || {}), ...action.payload };
+      if (action.payload?.is_staff !== undefined) {
+        state.isStaff = Boolean(action.payload.is_staff);
+        localStorage.setItem("is_staff", JSON.stringify(state.isStaff));
+      }
+    },
+    setAccessToken: (state, action) => {
+      state.accessToken = action.payload;
+      localStorage.setItem("access_token", action.payload);
+    },
     logout: (state) => {
       state.user = null;
       state.accessToken = null;
@@ -47,5 +58,10 @@ const authSlice = createSlice({
   },
 });
 
-export const { signup, login, logout } = authSlice.actions;
+export const { signup, login, updateUser, setAccessToken, logout } = authSlice.actions;
+
+export const selectIsAuthenticated = (state) => Boolean(state.auth?.isAuthenticated);
+export const selectDashboardPath = (state) =>
+  state.auth?.isStaff || state.auth?.user?.is_staff ? "/admin" : "/user";
+
 export default authSlice.reducer;

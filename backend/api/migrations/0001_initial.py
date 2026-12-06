@@ -2,7 +2,6 @@
 
 import django.contrib.auth.models
 import django.contrib.auth.validators
-import django.contrib.postgres.fields
 import django.db.models.deletion
 import django.utils.timezone
 from django.conf import settings
@@ -94,7 +93,7 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('company', models.CharField(max_length=100)),
                 ('position', models.CharField(max_length=100)),
-                ('responsibilities', django.contrib.postgres.fields.ArrayField(base_field=models.CharField(max_length=255), blank=True, size=None)),
+                ('responsibilities', models.JSONField(blank=True, default=list)),
                 ('location', models.CharField(blank=True, max_length=255, null=True)),
                 ('end_date', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='end_date', to='api.dates')),
                 ('start_date', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='start_date', to='api.dates')),
@@ -107,7 +106,7 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('title', models.CharField(max_length=100)),
                 ('description', models.TextField(blank=True, null=True)),
-                ('features', django.contrib.postgres.fields.ArrayField(base_field=models.CharField(max_length=255), blank=True, null=True, size=None)),
+                ('features', models.JSONField(blank=True, default=list, null=True)),
                 ('user_id', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='projects', to=settings.AUTH_USER_MODEL)),
             ],
         ),
@@ -120,7 +119,7 @@ class Migration(migrations.Migration):
                 ('profile_or_career_objective', models.TextField(blank=True, null=True)),
                 ('LinkedIn', models.URLField(blank=True, null=True)),
                 ('GitHub', models.URLField(blank=True, null=True)),
-                ('spoken_languages', django.contrib.postgres.fields.ArrayField(base_field=models.CharField(max_length=60), blank=True, null=True, size=None)),
+                ('spoken_languages', models.JSONField(blank=True, default=list, null=True)),
                 ('new_profile', models.TextField()),
                 ('phone', models.CharField(blank=True, max_length=50, null=True)),
                 ('email', models.EmailField(max_length=254)),

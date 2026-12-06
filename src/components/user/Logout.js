@@ -9,7 +9,7 @@ const Logout = () => {
 
   useEffect(() => {
     dispatch(logout());
-    navigate("/login");
+    navigate("/", { replace: true });
   }, [dispatch, navigate]);
 
   return null; 

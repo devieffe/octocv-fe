@@ -29,7 +29,7 @@ const FAQ = () => {
   const [openIndex, setOpenIndex] = useState(-1);
 
   return (
-    <section id="faq" aria-labelledby="faq-heading" className="py-14 sm:py-24 bg-slate-950">
+    <section id="faq" aria-labelledby="faq-heading" className="py-12 sm:py-16 bg-slate-950">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-12">
           <p className="text-red-500 text-xs font-bold tracking-widest uppercase mb-3" aria-hidden="true">F A Q</p>
@@ -52,7 +52,7 @@ const FAQ = () => {
                 <button
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? -1 : index)}
-                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-white font-semibold"
+                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-white font-semibold leading-tight"
                   aria-expanded={isOpen}
                   aria-controls={`faq-panel-${index}`}
                 >
@@ -69,7 +69,7 @@ const FAQ = () => {
                       transition={{ duration: 0.2, ease: "easeOut" }}
                       className="overflow-hidden"
                     >
-                      <p className="px-5 pb-5 text-gray-400 leading-relaxed">{item.answer}</p>
+                      <p className="px-5 pb-5 text-gray-400 text-lg leading-relaxed">{item.answer}</p>
                     </motion.div>
                   )}
                 </AnimatePresence>

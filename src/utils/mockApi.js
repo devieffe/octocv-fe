@@ -3,13 +3,11 @@
 export const mockUsers = [
     {
       id: "1",
-      username: "alice.dev",
       email: "alice@example.com",
       createdAt: "2024-11-01T10:00:00Z",
     },
     {
       id: "2",
-      username: "bob.codes",
       email: "bob@example.com",
       createdAt: "2024-09-15T14:30:00Z",
     },

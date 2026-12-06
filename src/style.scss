@@ -1,14 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap');
 
-$brand-red: #f97070;
-
 html {
   --brand-red: #f97070;
   background-color: #020617;
   font-family: 'Poppins', sans-serif;
   font-size: 1.25rem;
   scroll-behavior: smooth;
-  transition: background-color 0.45s ease, color 0.45s ease;
+}
+
+html[data-theme="light"] {
+  --brand-red: #ff6b77;
 }
 
 @media (max-width: 1440px) {
@@ -23,18 +24,25 @@ body {
   background: #020617;
   font-family: 'Poppins', sans-serif;
   font-size: 1.25rem;
-  transition: background-color 0.45s ease, color 0.45s ease;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background-color: #ffffff;
+}
+
+main section[id] {
+  scroll-margin-top: 4rem;
 }
 
 .section-nav-link {
   border: 0;
-  border-bottom: 4px dotted transparent;
   padding: 0.25rem 0.5rem;
-  transition: color 200ms ease, border-color 200ms ease;
+  transition: color 200ms ease;
 }
 
 .section-nav-link--active {
-  border-color: rgba(249, 112, 112, 0.72);
+  color: inherit;
 }
 
 .home-nav-letter {
@@ -44,9 +52,9 @@ body {
 }
 
 .brand-badge {
-  background-color: rgba(249, 112, 112, 0.1);
-  border-color: rgba(249, 112, 112, 0.2);
-  color: $brand-red;
+  background-color: color-mix(in srgb, var(--brand-red) 10%, transparent);
+  border-color: color-mix(in srgb, var(--brand-red) 20%, transparent);
+  color: var(--brand-red);
 }
 
 .hero-heading, .faq-heading {
@@ -81,9 +89,9 @@ body {
 
 .hero-word-cv {
   display: inline;
-  color: $brand-red;
+  color: var(--brand-red);
   background: none;
-  -webkit-text-fill-color: $brand-red;
+  -webkit-text-fill-color: var(--brand-red);
   -webkit-background-clip: border-box;
   background-clip: border-box;
 }
@@ -112,6 +120,48 @@ body {
     transparent 1px,
     transparent 2px
   );
+}
+
+.hiw-connector-dot,
+.hiw-connector-arrow {
+  opacity: 0;
+}
+
+.password-mask-dots {
+  -webkit-text-security: disc;
+  text-security: disc;
+  letter-spacing: 0.24em;
+}
+
+.password-mask-dots::placeholder {
+  -webkit-text-security: disc;
+  text-security: disc;
+  letter-spacing: inherit;
+}
+
+.hiw-connector-dot {
+  transform: scale(0.65);
+}
+
+.hiw-connectors--visible .hiw-connector-dot {
+  animation: hiw-connector-dot-reveal 25ms ease-out both;
+}
+
+.hiw-connectors--visible .hiw-connector-arrow {
+  animation: hiw-connector-arrow-reveal 35ms ease-out both;
+}
+
+@keyframes hiw-connector-dot-reveal {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes hiw-connector-arrow-reveal {
+  to {
+    opacity: 1;
+  }
 }
 
 .feature-icon-shell--middle::before {
@@ -166,7 +216,7 @@ body {
   }
 
   .how-it-works-icon-shell--middle .step-icon-pattern {
-    box-shadow: 0 0 58px 20px rgba(2, 6, 23, 0.9);
+    box-shadow: 0 0 58px 20px #0f172a;
   }
 
   .hiw-step-badge {
@@ -230,16 +280,18 @@ body {
   position: relative;
   z-index: 111;
   border-radius: inherit;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 79%, rgba(0, 0, 0, 0.35) 91%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 79%, rgba(0, 0, 0, 0.35) 91%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 88%, transparent 99%), linear-gradient(to bottom, #000 0%, #000 79%, rgba(0, 0, 0, 0.35) 91%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle closest-side, #000 88%, transparent 99%), linear-gradient(to bottom, #000 0%, #000 79%, rgba(0, 0, 0, 0.35) 91%, transparent 100%);
+  mask-composite: intersect;
 }
 
 .hero-dots-overlay {
   opacity: 1;
-  -webkit-mask-image: radial-gradient(circle, transparent 0 2.8px, #000 3.5px 100%);
-  mask-image: radial-gradient(circle, transparent 0 2.8px, #000 3.5px 100%);
-  -webkit-mask-size: 14px 14px;
-  mask-size: 14px 14px;
+  -webkit-mask-image: radial-gradient(circle, transparent 0 1.3px, #000 1.9px 100%);
+  mask-image: radial-gradient(circle, transparent 0 1.3px, #000 1.9px 100%);
+  -webkit-mask-size: 12px 12px;
+  mask-size: 12px 12px;
   -webkit-mask-repeat: repeat;
   mask-repeat: repeat;
 }
@@ -250,6 +302,79 @@ body {
 
 .hero-dots-overlay--dark {
   background: rgba(2, 6, 23, 0.96);
+}
+
+.auth-dot-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.auth-card-visual {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.auth-card-visual .hero-dots-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.auth-card-visual .hero-dots-overlay--dark {
+  background: #020617;
+}
+
+.auth-card-visual .auth-card-glow--one.hero-ambient-glow--dark {
+  background: radial-gradient(circle at 30% 30%, rgba(255, 107, 119, 0.52) 0%, rgba(255, 107, 119, 0.2) 36%, transparent 76%);
+}
+
+.auth-card-visual .auth-card-glow--two.hero-ambient-glow--dark {
+  background: radial-gradient(circle at 30% 30%, rgba(96, 165, 250, 0.48) 0%, rgba(96, 165, 250, 0.18) 36%, transparent 76%);
+}
+
+.auth-card-visual .auth-card-glow--three.hero-ambient-glow--dark {
+  background: radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.44) 0%, rgba(167, 139, 250, 0.16) 36%, transparent 76%);
+}
+
+.auth-card-glow {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  filter: blur(24px);
+}
+
+.auth-card-glow--one {
+  left: 50%;
+  top: 50%;
+}
+
+.auth-card-glow--two {
+  width: 82%;
+  height: 82%;
+  right: 12%;
+  bottom: 10%;
+}
+
+.auth-card-glow--three {
+  width: 78%;
+  height: 78%;
+  left: 12%;
+  top: 12%;
+}
+
+.auth-dot-card > :not(.auth-card-visual) {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card-glow {
+    animation: none;
+  }
 }
 
 @keyframes hero-glow-float {
@@ -306,10 +431,12 @@ body {
 .hero-cta-primary {
   position: relative;
   overflow: hidden;
+  color: #ffffff;
   background:
     radial-gradient(circle at 100% 0%, rgba(253, 224, 71, 0.45) 0%, rgba(253, 224, 71, 0.14) 18%, transparent 42%) right top / 200% 100% no-repeat,
-    $brand-red;
-  box-shadow: 0 12px 30px rgba(249, 112, 112, 0.15);
+    var(--brand-red);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--brand-red) 15%, transparent);
+  transition: box-shadow 240ms ease, background-color 240ms ease, opacity 240ms ease;
 }
 
 .hero-cta {
@@ -318,6 +445,12 @@ body {
   border-bottom: 1px solid rgba(15, 23, 42, 0.15);
   will-change: transform, box-shadow;
   transition: transform 240ms ease, box-shadow 240ms ease, background-color 240ms ease;
+}
+
+@media (max-width: 639px) {
+  .hero-cta {
+    min-width: 0;
+  }
 }
 
 .hero-cta-secondary {
@@ -353,7 +486,7 @@ body {
 }
 
 .hero-cta-primary:hover {
-  box-shadow: 0 16px 36px rgba(249, 112, 112, 0.32);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--brand-red) 32%, transparent);
 }
 
 .tv-noise {

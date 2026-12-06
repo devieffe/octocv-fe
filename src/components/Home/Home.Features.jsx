@@ -13,22 +13,22 @@ const stagger = {
 };
 
 const FEATURES = [
-  { icon: FileText, title: "AI CV updater", desc: "Upload your CV, choose a career path and language, then generate an enhanced downloadable CV in PDF or DOC." },
+  { icon: FileText, title: "Local CV builder", desc: "Read your uploaded CV, get practical improvement suggestions, and download a formatted PDF or DOCX." },
   { icon: Monitor, title: "Three assessments", desc: "Complete the motivation, computer literacy, and problem-solving tests to unlock the career tools in your dashboard." },
   { icon: Map, title: "Career path map", desc: "Choose a career path and receive a staged roadmap with goals, skills, capabilities, and learning paths." },
 ];
 
 const Features = () => (
-  <section id="features" aria-labelledby="features-heading" className="py-14 sm:py-24 bg-slate-950">
+  <section id="features" aria-labelledby="features-heading" className="py-12 sm:py-16 bg-slate-950">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <motion.div
         variants={stagger}
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
-        className="text-center mb-16"
+        className="text-center mb-10"
       >
-        <motion.p variants={fadeUp} className="text-red-500 text-xs font-bold tracking-widest uppercase mb-3" aria-hidden="true">
+        <motion.p variants={fadeUp} className="text-red-500 text-xs font-bold tracking-widest uppercase mb-2" aria-hidden="true">
           Platform Features
         </motion.p>
         <motion.h2 id="features-heading" variants={fadeUp} className="text-4xl sm:text-5xl font-black text-white">
@@ -42,7 +42,7 @@ const Features = () => (
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
-        className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 list-none m-0 p-0"
+        className="grid grid-cols-1 md:grid-cols-3 gap-4 list-none m-0 p-0"
         role="list"
       >
         {FEATURES.map(({ icon: Icon, title, desc }, index) => {
@@ -52,7 +52,7 @@ const Features = () => (
             <motion.li
               key={title}
               variants={fadeUp}
-              className="group text-left p-6 rounded-2xl bg-slate-900 transition-all duration-300"
+              className="text-left p-6 rounded-2xl bg-slate-900"
             >
               <div className="flex justify-center mb-6">
                 <div aria-hidden="true" className={isMiddle ? "feature-icon-shell feature-icon-shell--middle relative inline-flex" : "feature-icon-shell relative inline-flex"}>
@@ -61,8 +61,8 @@ const Features = () => (
                   </div>
                 </div>
               </div>
-              <h3 className="text-white font-bold text-xl mb-3 text-left">{title}</h3>
-              <p className="text-gray-400 leading-relaxed text-left">{desc}</p>
+              <h3 className="text-white font-bold text-xl md:text-xl leading-[0.85] mb-3 text-left sm:text-center lg:text-left">{title}</h3>
+              <p className="text-gray-400 leading-relaxed text-left md:text-base lg:text-lg">{desc}</p>
             </motion.li>
           );
         })}

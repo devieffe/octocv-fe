@@ -1,41 +1,54 @@
 import React from "react";
-import { motion } from "framer-motion";
-import { Briefcase } from "lucide-react";
+import { Monitor, ArrowUpRight } from "lucide-react";
+import { useTheme } from "../../context/ThemeContext";
 
-const CareerStepCard = ({ step, index, onClick }) => {
+const CareerStepCard = ({ step, onClick }) => {
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
   return (
-    <motion.div
-      custom={index}
-      initial="hidden"
-      animate="visible"
-      variants={{
-        hidden: { opacity: 0, y: 20 },
-        visible: {
-          opacity: 1,
-          y: 0,
-          transition: { delay: index * 0.1, duration: 0.4 },
-        },
-      }}
+    <button
+      type="button"
       onClick={onClick}
-      className="group bg-white border border-[#e91919]/20 rounded-3xl shadow-md hover:shadow-xl transition-transform hover:-translate-y-1 cursor-pointer p-6"
+      className={`text-left group rounded-2xl p-6 transition-all hover:-translate-y-0.5 ${
+        isDark
+          ? "bg-slate-950 hover:bg-slate-950/80"
+          : "bg-slate-100 hover:bg-slate-200/70"
+      }`}
     >
-      <div className="flex items-center gap-4 mb-4">
-        <div className="bg-[#e91919]/10 text-[#e91919] p-2 rounded-full">
-          <Briefcase className="w-5 h-5" />
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+              isDark
+                ? "bg-red-500/15 text-red-400"
+                : "bg-red-500/10 text-red-500"
+            }`}
+          >
+            <Monitor className="w-7 h-7" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-base font-bold truncate">{step.stage_title}</h3>
+            <span
+              className={`inline-block text-xs font-medium mt-0.5 ${
+                isDark ? "text-gray-400" : "text-slate-500"
+              }`}
+            >
+              {step.years_from}–{step.years_to} yrs experience
+            </span>
+          </div>
         </div>
-        <div>
-          <h3 className="text-lg font-semibold text-[#e91919] truncate">
-            {step.stage_title}
-          </h3>
-          <span className="text-xs bg-[#e91919]/10 text-[#e91919] px-3 py-1 rounded-full">
-            {step.years_from}–{step.years_to} yrs
-          </span>
-        </div>
+        <ArrowUpRight
+          className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+            isDark ? "text-gray-500 group-hover:text-white" : "text-slate-400 group-hover:text-slate-900"
+          }`}
+        />
       </div>
-      <p className="text-sm text-gray-700 leading-relaxed line-clamp-3">
+
+      <p className={`text-sm leading-relaxed line-clamp-3 ${isDark ? "text-gray-400" : "text-slate-600"}`}>
         {step.goal}
       </p>
-    </motion.div>
+    </button>
   );
 };
 

@@ -1,76 +1,67 @@
-import { store } from "../store"; // Corrected to use named import
 import axios from "axios";
-import { logout } from "../slices/authSlice";
+import { store } from "../store";
+import { logout, setAccessToken } from "../slices/authSlice";
 
-const SERVER_URL = process.env.REACT_APP_SERVER_URL;
+const baseURL = (import.meta.env.REACT_APP_SERVER_URL || "").replace(/\/$/, "");
 
-// Create an Axios instance
-const axiosInstance = axios.create({
-  baseURL: SERVER_URL,
+// Public endpoints must not receive stale access tokens or trigger a refresh.
+export const publicApi = axios.create({ baseURL });
+const axiosInstance = axios.create({ baseURL });
+let pendingRefresh = null;
+
+function refreshAccessToken() {
+  const refresh = localStorage.getItem("refresh_token");
+  if (!refresh) return Promise.resolve(null);
+
+  if (!pendingRefresh || pendingRefresh.token !== refresh) {
+    const promise = publicApi.post("/api/token/refresh/", { refresh })
+      .then(({ data }) => {
+        // Do not restore a session that was logged out while refresh was in flight.
+        if (localStorage.getItem("refresh_token") !== refresh) return null;
+        store.dispatch(setAccessToken(data.access));
+        return data.access;
+      })
+      .finally(() => {
+        if (pendingRefresh?.promise === promise) pendingRefresh = null;
+      });
+    pendingRefresh = { token: refresh, promise };
+  }
+  return pendingRefresh.promise;
+}
+
+axiosInstance.interceptors.request.use((config) => {
+  const token = localStorage.getItem("access_token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
 });
 
-// Token refresh function
-const refreshAccessToken = async () => {
-  const refreshToken = localStorage.getItem("refresh_token");
-
-  if (!refreshToken) {
-    console.error("No refresh token found");
-    return null;
-  }
-
-  try {
-    const response = await axiosInstance.post(`/api/token/refresh/`, { refresh: refreshToken });
-
-    const newAccessToken = response.data.access;
-    localStorage.setItem("access_token", newAccessToken);
-    return newAccessToken;
-  } catch (error) {
-    console.error("Failed to refresh access token:", error.response?.data);
-    return null;
-  }
-};
-
-// Request interceptor to attach token
-axiosInstance.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("access_token");
-    if (token) {
-      config.headers["Authorization"] = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// Response interceptor to refresh token on 401
-axiosInstance.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    // If token is expired
-    if (
-      error.response &&
-      error.response.status === 401 &&
-      !originalRequest._retry
-    ) {
-      originalRequest._retry = true;
-      const newToken = await refreshAccessToken();
-
-      if (newToken) {
-        axiosInstance.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
-        originalRequest.headers["Authorization"] = `Bearer ${newToken}`;
-        return axiosInstance(originalRequest);
-      }
-
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("refresh_token");
-      store.dispatch(logout());
-      window.location.href = "/login";
-    }
-
+axiosInstance.interceptors.response.use(undefined, async (error) => {
+  const request = error.config;
+  if (error.response?.status !== 401 || !request || request._retry) {
     return Promise.reject(error);
   }
-);
+
+  request._retry = true;
+  const refreshBeforeRetry = localStorage.getItem("refresh_token");
+  try {
+    const token = await refreshAccessToken();
+    if (token) {
+      request.headers.Authorization = `Bearer ${token}`;
+      return axiosInstance(request);
+    }
+  } catch (refreshError) {
+    // Keep the session intact for transient network or server failures.
+    if (![400, 401, 403].includes(refreshError.response?.status)) {
+      return Promise.reject(refreshError);
+    }
+  }
+
+  if (localStorage.getItem("refresh_token") !== refreshBeforeRetry) {
+    return Promise.reject(error);
+  }
+  store.dispatch(logout());
+  if (window.location.pathname !== "/") window.location.assign("/");
+  return Promise.reject(error);
+});
 
 export default axiosInstance;

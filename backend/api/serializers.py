@@ -1,15 +1,16 @@
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
-from .utils import send_verification_email
-import re
 import logging
+import re
 from django.core.validators import URLValidator
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 from django.db.models import Q
+from .utils import send_verification_email
 
 from .models import (
     GeneralUserInfo,
@@ -47,14 +48,24 @@ class NameValidationMixin:
                 f"{field_name.replace('_', ' ').capitalize()} contains invalid characters.")
         return value
 
+    def validate_person_name(self, value, field_name):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                f"{field_name.replace('_', ' ').capitalize()} cannot be empty.")
+        if len(value) < 2 or len(value) > 40:
+            raise serializers.ValidationError(
+                f"{field_name.replace('_', ' ').capitalize()} must be between 2 and 40 characters.")
+        if not re.match(r"^[A-Za-zÀ-ÿ' \-]+$", value):
+            raise serializers.ValidationError(
+                f"{field_name.replace('_', ' ').capitalize()} contains invalid characters.")
+        return value
+
     def validate_first_name(self, value):
-        return self.validate_text_field(value, "first_name")
+        return self.validate_person_name(value, "first_name")
 
     def validate_last_name(self, value):
-        return self.validate_text_field(value, "last_name")
-
-    def validate_username(self, value):
-        return self.validate_text_field(value, "username")
+        return self.validate_person_name(value, "last_name")
 
 class UrlSanitizationMixin:
     url_fields = []  # Defined in the inherited class
@@ -84,53 +95,48 @@ class UrlSanitizationMixin:
 
 class UserSerializer(serializers.ModelSerializer, NameValidationMixin):
     email = serializers.EmailField(required=True)
-    username = serializers.CharField(required=True)
 
     class Meta:
         model = get_user_model()
-        fields = ['id','username','password', 'first_name', 'last_name', 'email', \
+        fields = ['id','password', 'first_name', 'last_name', 'email', \
             'motivation_grade', 'computer_literacy_grade', 'problem_solving_grade']
         extra_kwargs = {
-            'username': {'required': True},
             'password': {'write_only': True},
             'first_name': {'required': True},
             'last_name': {'required': True},
         }
     
     def validate_email(self, value):
-        if get_user_model().objects.filter(email=value).exists():
+        value = value.strip().lower()
+        if get_user_model().objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("This email address already in use.")
-        return value
-
-    def validate_username(self, value):
-        if get_user_model().objects.filter(username=value).exists():
-            raise serializers.ValidationError("A user with this username already exists.")
         return value
 
     def create(self, validated_data):
         password = validated_data.pop('password')
-        user = get_user_model()(**validated_data)
-        try:
-            user.set_password(password)
-            user.save()
-        except Exception as e:
-            print("Error saving user:", e)
-        try:
-            send_verification_email(user)
-        except Exception as e:
-            print("Error sending email:", e)
-
+        requires_confirmation = settings.EMAIL_VERIFICATION_REQUIRED and settings.EMAIL_NOTIFICATIONS_ENABLED
+        user = get_user_model()(**validated_data, is_email_verified=not requires_confirmation)
+        user.set_password(password)
+        user.save()
+        self.email_sent = False
+        if requires_confirmation:
+            try:
+                send_verification_email(user)
+                self.email_sent = True
+            except Exception:
+                logger.exception("Error sending verification email for %s", user.email)
         return user
     
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
+        email = attrs.get("email")
+        if email:
+            attrs["email"] = email.strip().lower()
+
         data = super().validate(attrs)
         data['is_staff'] = self.user.is_staff
-
-        user = self.user
-        if not user.is_email_verified:
+        if settings.EMAIL_VERIFICATION_REQUIRED and settings.EMAIL_NOTIFICATIONS_ENABLED and not self.user.is_email_verified:
             raise AuthenticationFailed('Email not verified.', code='email_not_verified')
-
         return data
 
 class SkillListField(serializers.ListField):
@@ -228,7 +234,8 @@ class CVSerializer(serializers.Serializer):
     new_skills = serializers.ListField(child=serializers.CharField(), required=True)
     new_profile = serializers.JSONField(required=True)
 
-    def sync_related(self, model, user, incoming_data, identity_fields, date_fields=None):
+    def sync_related(self, model, user, incoming_data, identity_fields, date_fields=None,
+                     preserve_existing=False):
         """
         A universal method for synchronizing related records:
         - model: model (Employment, Education, etc.)
@@ -280,6 +287,9 @@ class CVSerializer(serializers.Serializer):
                     else:
                         kwargs[field] = value
                 model.objects.create(user_id=user, **kwargs)
+
+        if preserve_existing:
+            return
 
         # Collect objects that are not in incoming_data - they need to be deleted
         to_delete = [
@@ -335,28 +345,36 @@ class CVSerializer(serializers.Serializer):
         new_profile_data = validated_data.pop("new_profile")        
 
         general_info, _ = GeneralUserInfo.objects.get_or_create(user=user)
+        preserve_existing = self.context.get('preserve_existing_cv_data', False)
         for field, value in personal_data.items():
+            if preserve_existing and value in (None, '', []):
+                continue
             setattr(general_info, field, value)
         if languages_data:
             general_info.spoken_languages = languages_data
-        general_info.new_profile = new_profile_data
+        if not preserve_existing or new_profile_data:
+            general_info.new_profile = new_profile_data
 
         general_info.save()
 
         # sync related records
         self.sync_related(Employment, user, employment_data,
                         identity_fields=('position', 'company'),
-                        date_fields=['start_date', 'end_date'])
+                        date_fields=['start_date', 'end_date'],
+                        preserve_existing=preserve_existing)
 
         self.sync_related(Education, user, education_data,
                         identity_fields=('institution', 'degree'),
-                        date_fields=['graduation_date'])
+                        date_fields=['graduation_date'],
+                        preserve_existing=preserve_existing)
 
         self.sync_related(Projects, user, projects_data,
-                        identity_fields=('title',))
+                        identity_fields=('title',),
+                        preserve_existing=preserve_existing)
 
         self.sync_related(Certifications, user, certifications_data,
-                        identity_fields=('info',))
+                        identity_fields=('info',),
+                        preserve_existing=preserve_existing)
 
         current_skills = set(general_info.skills.all())
         # updated_skills = set(skills_data)
@@ -367,8 +385,12 @@ class CVSerializer(serializers.Serializer):
 
         # assigning updated_skills: these new skills are not virtual, but those 
         # that the user himself indicated when updating their CV.
-        general_info.skills.set(updated_skills)
-        removed_skills = current_skills - updated_skills
+        if preserve_existing:
+            general_info.skills.add(*updated_skills)
+            removed_skills = set()
+        else:
+            general_info.skills.set(updated_skills)
+            removed_skills = current_skills - updated_skills
 
         for skill in removed_skills:
             used_elsewhere = (
@@ -381,7 +403,7 @@ class CVSerializer(serializers.Serializer):
 
         return general_info
 
-class UserNameSerializer(serializers.ModelSerializer, NameValidationMixin):
+class UserProfileNameSerializer(serializers.ModelSerializer, NameValidationMixin):
     class Meta:
         model = User
         fields = ['first_name', 'last_name']
@@ -390,8 +412,8 @@ class EmailChangeRequestSerializer(serializers.Serializer):
     new_email = serializers.EmailField()
 
     def validate_new_email(self, value):
-        # Optional: check if email already used
-        if User.objects.filter(email=value).exists():
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("This email is already in use.")
         return value
 
@@ -401,10 +423,10 @@ class UserListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CustomUser
-        fields = ['id', 'full_name', 'email', 'date_joined']
+        fields = ['id', 'full_name', 'email', 'date_joined', 'is_staff', 'is_superuser']
 
     def get_full_name(self, obj):
-        return f"{obj.first_name} {obj.last_name}"
+        return obj.get_full_name() or obj.email
 
 class UserDetailSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()

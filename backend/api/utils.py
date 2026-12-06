@@ -1,8 +1,8 @@
 from django.core import signing
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
-import os
 from django.contrib.auth.tokens import default_token_generator
+from django.template.loader import render_to_string
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 from django.urls import reverse
@@ -10,8 +10,6 @@ from django.contrib.auth import get_user_model
 from django.apps import apps
 from django.db import transaction
 from django.db.models import Q
-
-SERVER_URL = os.getenv('SERVER_URL')
 
 def generate_email_verification_token(user):
     return signing.dumps({'user_id': user.id})
@@ -23,46 +21,73 @@ def verify_email_token(token):
     except signing.BadSignature:
         return None
 
+
+def _send_branded_email(template, subject, user, recipient, action_url, **extra_context):
+    if not settings.EMAIL_NOTIFICATIONS_ENABLED:
+        return 0
+
+    context = {
+        'first_name': (getattr(user, 'first_name', '') or '').strip(),
+        'frontend_url': settings.FRONTEND_URL.rstrip('/'),
+        'logo_url': settings.EMAIL_LOGO_URL,
+        'action_url': action_url,
+        **extra_context,
+    }
+    text_body = render_to_string(f'api/emails/{template}.txt', context).strip()
+    html_body = render_to_string(f'api/emails/{template}.html', context)
+    email = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[recipient],
+    )
+    email.attach_alternative(html_body, 'text/html')
+    return email.send(fail_silently=False)
+
 def send_verification_email(user, target_email=None):
     if target_email:
         token = generate_email_change_token(user, target_email)
         path = reverse('confirm-email-change')
-        verify_url = f"{SERVER_URL.rstrip('/')}{path}?token={token}"
+        verify_url = f"{settings.SERVER_URL.rstrip('/')}{path}?token={token}"
         recipient = target_email
     else:
         token = generate_email_verification_token(user)
-        path = reverse('verify-email')
-        verify_url = f"{SERVER_URL.rstrip('/')}{path}?token={token}"
+        verify_url = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email?token={token}"
         recipient = user.email
 
-    send_mail(
-        subject='OctoCV email confirmation',
-        message=f'Click the link to confirm your email: {verify_url}',
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[recipient],
-    )
-    return (verify_url) # FOR TESTING PURPOSES ONLY !!!
-    return None
+    if target_email:
+        _send_branded_email(
+            template='email_change',
+            subject='Confirm your new email — OctoCV',
+            user=user,
+            recipient=recipient,
+            action_url=verify_url,
+            new_email=target_email,
+        )
+    else:
+        _send_branded_email(
+            template='verify_email',
+            subject='Confirm your email — OctoCV',
+            user=user,
+            recipient=recipient,
+            action_url=verify_url,
+        )
+    return verify_url
 
 def send_password_reset_email(user):
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
 
-    path = reverse('reset-password-confirm', kwargs={
-        'uidb64': uid,
-        'token': token
-    })
+    reset_url = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password/{uid}/{token}"
 
-    reset_url = f"{SERVER_URL.rstrip('/')}{path}"
-
-    send_mail(
-        subject='OctoCV password reset',
-        message=f'Click the link to reset your password: {reset_url}',
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
+    _send_branded_email(
+        template='password_reset',
+        subject='Reset your password — OctoCV',
+        user=user,
+        recipient=user.email,
+        action_url=reset_url,
     )
-    return (reset_url) # FOR TESTING PURPOSES ONLY !!!
-    return None
+    return reset_url
 
 def generate_email_change_token(user, new_email):
     # Generate a token to confirm the change of email

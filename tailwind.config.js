@@ -13,6 +13,13 @@ module.exports = {
         '128': '32rem',
       },
       colors: {
+        red: {
+          300: "#fcb3b3",
+          400: "#fa8c8c",
+          500: "#f97070",
+          600: "#f97070",
+          700: "#e05252",
+        },
         engineering_orange: {
           DEFAULT: "#c0180c",
           100: "#260502",

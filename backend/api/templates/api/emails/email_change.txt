@@ -1,0 +1,13 @@
+OctoCV
+Confirm your new email
+
+{% if first_name %}Hi {{ first_name }},{% else %}Hello,{% endif %}
+
+We received a request to change your OctoCV account email to {{ new_email }}. Confirm the new address to finish the change.
+
+This confirmation link expires in 24 hours. If you didn’t request this change, ignore this email; your account email will remain unchanged.
+
+— OctoCV
+
+Confirm the new email address using this link:
+{{ action_url }}

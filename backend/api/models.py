@@ -1,5 +1,5 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.contrib.auth import get_user_model
 from django.core.validators import RegexValidator
 from django.utils import timezone
@@ -24,9 +24,41 @@ class ProtectedDeleteModel(models.Model):
             raise ValidationError(f"The {self.__class__.__name__} object cannot be deleted while it is in use.")
         super().delete(*args, **kwargs)
 
+class CustomUserManager(BaseUserManager):
+    def normalize_email(self, email):
+        return email.strip().lower()
+
+    def get_by_natural_key(self, email):
+        return self.get(email__iexact=email)
+
+    def create_user(self, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError("An email address is required.")
+
+        user = self.model(email=self.normalize_email(email), **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("is_active", True)
+
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superusers must have is_staff=True.")
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superusers must have is_superuser=True.")
+
+        return self.create_user(email, password, **extra_fields)
+
+
 class CustomUser(ProtectedDeleteModel, AbstractUser):
+    username = None
     email = models.EmailField(unique=True)
-    username = models.CharField(max_length=40, unique=True)
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = []
+    objects = CustomUserManager()
     is_email_verified = models.BooleanField(default=False)
     motivation_grade = models.PositiveSmallIntegerField(
         null=True, blank=True
@@ -40,6 +72,11 @@ class CustomUser(ProtectedDeleteModel, AbstractUser):
     last_verification_email_sent = models.DateTimeField(
         null=True, blank=True
     )
+
+    def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
@@ -250,7 +287,7 @@ class PendingEmailChange(models.Model):
         return timezone.now() - self.created_at > timedelta(hours=24)
 
     def __str__(self):
-        return f"{self.user.username} → {self.new_email}"
+        return f"{self.user.email} → {self.new_email}"
 
 class Languages(models.Model):
     language = models.CharField(

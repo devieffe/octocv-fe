@@ -59,8 +59,8 @@ const StatItem = ({ value, label, index }) => {
   return (
     <motion.div ref={statRef} variants={fadeUp} className="text-center">
       <dt className="sr-only">{label}</dt>
-      <dd className={`text-4xl sm:text-6xl font-semibold leading-none ${index === 0 ? "text-[#FA7A68]" : index === 3 ? "text-[#E85D5D]" : "text-red-500"}`} aria-label={`${value} ${label}`}>
-        <span className="inline-flex items-center align-middle gap-0">
+      <dd className={`text-4xl md:text-5xl lg:text-6xl font-semibold leading-none ${index === 0 ? "text-[#FA7A68]" : index === 3 ? "text-[#E85D5D]" : "text-red-500"}`} aria-label={`${value} ${label}`}>
+        <span className="inline-flex items-center align-middle gap-0 whitespace-nowrap">
           <span>{displayValue.replace("+", "")}</span>
           {isPlusValue && (
             <span className="inline-flex items-center justify-center text-[0.72em] leading-none relative -top-[0.01em] ml-0.5 align-middle">+</span>
@@ -80,7 +80,7 @@ const Stats = () => (
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
-        className="grid grid-cols-2 lg:grid-cols-4 gap-8"
+        className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-4 lg:gap-8"
       >
         {STATS.map(({ value, label }, index) => (
           <StatItem key={label} value={value} label={label} index={index} />

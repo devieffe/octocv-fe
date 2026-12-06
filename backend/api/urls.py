@@ -1,119 +1,41 @@
 from django.urls import path
-from . import views
 
+from . import views
+from . import admin_api
 
 urlpatterns = [
-    path('register/',
-        views.RegisterView.as_view(),
-        name='register'
-    ),
-    path('verify-email/',
-        views.VerifyEmailView.as_view(),
-        name='verify-email'
-    ),
-
-    path('upload-cv/',
-        views.UploadCVView.as_view(),
-        name='upload-cv'
-    ),
-
-    path('career/',
-        views.CareerPathView.as_view({'get': 'list'}),
-        name='career'
-    ),
-
-    path('submit-motivation-test/',
-        views.SubmitMotivationTestView.as_view(),
-        name='submit-motivation-test'
-    ),
-
-    path('resend-verification-email/',
-        views.ResendVerificationEmailView.as_view(),
-        name='resend-verification-email'
-    ),
-
-    path('download/<str:filename>/',
-        views.download_cv,
-        name='download_cv'
-    ),
-
-    path('profile/update/',
-        views.UpdateProfileView.as_view(),
-        name='update-profile'
-    ),
-
-    path('profile/delete/',
-        views.DeleteAccountView.as_view(),
-        name='delete-account'
-    ),
-
-    path('password/change/',
-        views.ChangePasswordView.as_view(),
-        name='change-password'
-    ),
-
-    path('password/reset/',
-        views.PasswordResetRequestView.as_view(), 
-        name='reset-password'
-    ),
-
-    path('password/reset-confirm/<uidb64>/<token>/',
-        views.PasswordResetConfirmView.as_view(),
-        name='reset-password-confirm'
-    ),
-
-    path('email/request-change/',
-        views.RequestEmailChangeView.as_view(),
-        name='request-email-change'
-    ),
-
-    path('email/confirm-change/',
-        views.ConfirmEmailChangeView.as_view(), 
-        name='confirm-email-change'
-    ),
-
-    path('submit-literacy-test/',
-        views.SubmitLiteracyTestView.as_view(),
-        name='submit-literacy-test'
-    ),
-
-    path('submit-logic-test/',
-        views.SubmitLogicTestView.as_view(),
-        name='submit-logic-test'
-    ),
-
-    path('passed-tests/',
-        views.PassedTestsView.as_view(),
-        name='passed-tests'
-    ),
-
-    path('profile/show/',
-        views.ShowProfileView.as_view(),
-        name='show-profile'
-    ),
-
-    path('clear-tests/',
-        views.ClearTestsView.as_view(),
-        name='clear-tests'
-    ),
-
-    path('admin/users/',
-        views.VerifiedTestedUserListView.as_view(),
-        name='user_list'
-    ),
-
-    path('admin/users/<int:pk>/',
-        views.UserDetailView.as_view(),
-        name='admin_user_details'
-    ),
-
-    path('languages/',
-        views.LanguagesView.as_view({'get': 'list'}),
-        name='languages'
-    ),
-
-    path('career-map/',
-        views.CareerMapView.as_view(),
-        name='career-map'
-    ),
+    path('cv-templates/', views.CVTemplateListView.as_view(), name='cv-templates'),
+    path('cv-account-data/', views.CVAccountDataView.as_view(), name='cv-account-data'),
+    path('register/', views.RegisterView.as_view(), name='register'),
+    path('auth/google/', views.GoogleAuthView.as_view(), name='google-auth'),
+    path('auth/github/', views.GitHubAuthView.as_view(), name='github-auth'),
+    path('verify-email/', views.VerifyEmailView.as_view(), name='verify-email'),
+    path('upload-cv/', views.UploadCVView.as_view(), name='upload-cv'),
+    path('generate-local-cv/', views.GenerateAccountCVView.as_view(), name='generate-local-cv'),
+    path('preview-cv-check/', views.PreviewCVCheckView.as_view(), name='preview-cv-check'),
+    path('career/', views.CareerPathView.as_view({'get': 'list'}), name='career'),
+    path('submit-motivation-test/', views.SubmitMotivationTestView.as_view(), name='submit-motivation-test'),
+    path('resend-verification-email/', views.ResendVerificationEmailView.as_view(), name='resend-verification-email'),
+    path('download/<str:filename>/', views.download_cv, name='download_cv'),
+    path('profile/update/', views.UpdateProfileView.as_view(), name='update-profile'),
+    path('profile/delete/', views.DeleteAccountView.as_view(), name='delete-account'),
+    path('password/change/', views.ChangePasswordView.as_view(), name='change-password'),
+    path('password/reset/', views.PasswordResetRequestView.as_view(), name='reset-password'),
+    path('password/reset-confirm/<uidb64>/<token>/', views.PasswordResetConfirmView.as_view(), name='reset-password-confirm'),
+    path('email/request-change/', views.RequestEmailChangeView.as_view(), name='request-email-change'),
+    path('email/confirm-change/', views.ConfirmEmailChangeView.as_view(), name='confirm-email-change'),
+    path('submit-literacy-test/', views.SubmitLiteracyTestView.as_view(), name='submit-literacy-test'),
+    path('submit-logic-test/', views.SubmitLogicTestView.as_view(), name='submit-logic-test'),
+    path('passed-tests/', views.PassedTestsView.as_view(), name='passed-tests'),
+    path('profile/show/', views.ShowProfileView.as_view(), name='show-profile'),
+    path('clear-tests/', views.ClearTestsView.as_view(), name='clear-tests'),
+    path('admin/users/', views.VerifiedTestedUserListView.as_view(), name='user_list'),
+    path('admin/live-accounts/', admin_api.LiveAccountsView.as_view(), name='admin_live_accounts'),
+    path('admin/users/<int:pk>/', admin_api.AccountDetailView.as_view(), name='admin_user_details'),
+    path('admin/users/<int:pk>/records/', admin_api.AccountRecordsView.as_view(), name='admin_user_records'),
+    path('admin/users/<int:pk>/records/<str:kind>/', admin_api.AccountRecordView.as_view(), name='admin_user_record_create'),
+    path('admin/users/<int:pk>/records/<str:kind>/<int:record_id>/', admin_api.AccountRecordView.as_view(), name='admin_user_record'),
+    path('languages/', views.LanguagesView.as_view({'get': 'list'}), name='languages'),
+    path('career-map/', views.CareerMapView.as_view(), name='career-map'),
+    path('stats/users-count/', views.UserCountView.as_view(), name='users-count'),
 ]

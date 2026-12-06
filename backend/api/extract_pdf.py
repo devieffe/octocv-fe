@@ -1,27 +1,20 @@
 import PyPDF2
 
+
 def extract_plain_text_pdf(file_pdf):
-
-    # Create a pdf file object
-    pdfFileObj = open(file_pdf, 'rb')
-    # Create a pdf reader object
-    pdfReaded = PyPDF2.PdfReader(pdfFileObj)
-    text = '\n'.join([pdfReaded.pages[i].extract_text() for i in range(len(pdfReaded.pages))])
-
+    """Extract selectable text and hyperlink annotations without external services."""
     links = []
-    # Get URLs from pdf file
-    for page in range(len(pdfReaded.pages)):
-        pdfPage = pdfReaded.pages[page]
-        pageObject = pdfPage.get_object()
-        try: 
-            if pageObject['/Annots']:
-                for annotation in pageObject['/Annots']:
-                    annObject = annotation.get_object()
-                    if annObject['/A']['/URI']:
-                        links.append(annObject['/A']['/URI'])
-        except KeyError:
-            pass
-    # Close the pdf file object
-    pdfFileObj.close()
-
-    return text, links
+    with open(file_pdf, 'rb') as pdf_file:
+        reader = PyPDF2.PdfReader(pdf_file)
+        pages = []
+        for page in reader.pages:
+            pages.append(page.extract_text() or '')
+            for annotation in page.get('/Annots', []) or []:
+                try:
+                    action = annotation.get_object().get('/A', {})
+                    url = action.get('/URI')
+                    if url:
+                        links.append(str(url))
+                except (AttributeError, KeyError, TypeError):
+                    continue
+    return '\n'.join(pages), links

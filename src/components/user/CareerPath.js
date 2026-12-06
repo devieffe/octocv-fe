@@ -1,97 +1,169 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import axiosInstance from "../../api/axiosInstance";
+import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { publicApi } from "../../api/axiosInstance";
 import CareerStepCard from "./CareerStepCard";
 import CareerModal from "./CareerModal";
+import DashboardDialog from "../DashboardDialog";
+import { useTheme } from "../../context/ThemeContext";
+import { getApiErrorMessage } from "../../utils/apiError";
 
 const CareerPath = () => {
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
   const [careerTitles, setCareerTitles] = useState([]);
   const [selectedPath, setSelectedPath] = useState("");
   const [careerSteps, setCareerSteps] = useState([]);
   const [selectedStep, setSelectedStep] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const fetchCareerPaths = async () => {
-      try {
-        const response = await axiosInstance.get("/api/career/");
-        const paths = response.data.map((item) => item.job_title);
+    let active = true;
+    publicApi
+      .get("/api/career/")
+      .then((res) => {
+        if (!active) return;
+        const paths = (res.data || []).map((item) => item.job_title);
         setCareerTitles(paths);
         if (paths.length > 0) setSelectedPath(paths[0]);
-      } catch {
-        setError("❌ Could not load career paths.");
-      }
+      })
+      .catch((err) => {
+        if (active) setError(getApiErrorMessage(err, "Could not load career paths."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    fetchCareerPaths();
   }, []);
 
   useEffect(() => {
-    const fetchCareerMap = async () => {
-      if (!selectedPath) return;
-      try {
-        const response = await axiosInstance.post("/api/career-map/", {
-          job_title: selectedPath,
-        });
-        setCareerSteps(response.data);
-      } catch {
-        setCareerSteps([]);
-        setError("❌ Failed to load career map data.");
-      }
+    if (!selectedPath) return;
+    let active = true;
+    setError("");
+    publicApi
+      .post("/api/career-map/", { job_title: selectedPath })
+      .then((res) => {
+        if (active) setCareerSteps(res.data || []);
+      })
+      .catch((err) => {
+        if (active) {
+          setCareerSteps([]);
+          setError(getApiErrorMessage(err, "Failed to load career map data."));
+        }
+      });
+    return () => {
+      active = false;
     };
-    fetchCareerMap();
   }, [selectedPath]);
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
-      <main className="flex-1 max-w-7xl mx-auto px-6 py-12">
-        <h1 className="text-4xl font-extrabold text-[#e91919] mb-10 select-none drop-shadow-sm">
-          Career Path
-        </h1>
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-3xl font-black tracking-tight">Career paths</h1>
+      </div>
 
-        <section className="flex flex-wrap gap-4 mb-10">
-          {careerTitles.map((title, i) => (
-            <motion.button
+      <section className="flex flex-wrap gap-2.5 pb-3">
+        {careerTitles.map((title) => {
+          const active = title === selectedPath;
+          return (
+            <button
               key={title}
-              custom={i + 1}
-              initial="hidden"
-              animate="visible"
-              variants={{
-                hidden: { opacity: 0, y: 20 },
-                visible: {
-                  opacity: 1,
-                  y: 0,
-                  transition: { delay: i * 0.1, duration: 0.4 },
-                },
-              }}
+              type="button"
               onClick={() => setSelectedPath(title)}
-              className={`px-6 py-3 rounded-full text-sm font-semibold shadow-sm transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#e91919] focus:ring-offset-2 ${
-                title === selectedPath
-                  ? "bg-[#e91919] text-white"
-                  : "border border-[#e91919] text-[#e91919] bg-white"
+              className={`px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+                active
+                  ? isDark
+                    ? "bg-white text-slate-950 border-white"
+                    : "bg-slate-900 text-white border-slate-900"
+                  : isDark
+                    ? "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white"
+                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
               }`}
             >
               {title}
-            </motion.button>
+            </button>
+          );
+        })}
+      </section>
+
+      <DashboardDialog notice={error ? { type: "error", title: "Couldn’t load career paths", text: error } : null} onClose={() => setError("")} />
+
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((n) => (
+            <div
+              key={n}
+              className={`h-40 rounded-2xl animate-pulse ${
+                isDark ? "bg-slate-950" : "bg-slate-100"
+              }`}
+            />
           ))}
-        </section>
-
-        {error && <p className="text-red-600 mb-6 text-center text-lg">{error}</p>}
-
-        <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        </div>
+      ) : (
+        <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {careerSteps.map((step, idx) => (
             <CareerStepCard
-              key={idx}
+              key={step.stage_number ?? idx}
               step={step}
               index={idx}
               onClick={() => setSelectedStep(step)}
             />
           ))}
         </section>
+      )}
 
-        {selectedStep && (
-          <CareerModal step={selectedStep} onClose={() => setSelectedStep(null)} />
-        )}
-      </main>
+      <CareerModal step={selectedStep} onClose={() => setSelectedStep(null)} />
+
+      <section
+        className={`!mt-10 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${
+          isDark
+            ? "bg-red-500/10"
+            : "bg-red-50"
+        }`}
+      >
+        <div>
+          <h2 className="text-xl font-bold">Ready to build your CV for this path?</h2>
+          <p className={`text-sm mt-0.5 ${isDark ? "text-gray-400" : "text-slate-600"}`}>
+            {isAuthenticated
+              ? "Head to CV Maker to create a formatted DOCX or PDF CV for this role."
+              : "Create a free account or log in to build a formatted DOCX or PDF CV."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {isAuthenticated ? (
+            <Link
+              to="/make"
+              className="rounded-xl bg-red-600 hover:bg-red-500 px-4 py-2 text-sm font-semibold text-white transition"
+            >
+              Open CV Maker
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                  isDark
+                    ? "bg-white/10 text-gray-200 hover:bg-white/15"
+                    : "bg-white text-slate-700 hover:bg-slate-200/70"
+                }`}
+              >
+                Log in
+              </Link>
+              <Link
+                to="/signup"
+                className="rounded-xl bg-red-600 hover:bg-red-500 px-4 py-2 text-sm font-semibold text-white transition"
+              >
+                Sign up
+              </Link>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 };

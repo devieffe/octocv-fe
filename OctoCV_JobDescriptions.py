@@ -1,76 +1,70 @@
-import openai
-import os
-import sqlite3
-import pandas as pd
+"""Offline keyword helper for the local job-description import workflow."""
 
-# Define file names and paths
+import csv
+import re
+import sqlite3
+from collections import Counter
+
+
 job_files = {
-    "Junior Data Analyst": r"D:\...\Junior Data Analyst Requirements.txt",
-    "Middle Data Analyst": r"D:\...\Middle Data Analyst Requirements.txt",
-    "Senior Data Analyst": r"D:\...\Senior Data Analyst Requirements.txt",
-    "Junior Full Stack Developer": r"D:\...\Junior Full Stack Developer.txt",
-    "Middle Full Stack Developer": r"D:\...\Middle Full Stack Developer.txt",
-    "Senior Full Stack Developer": r"D:\..\Senior Full Stack Developer.txt",
+    'Junior Data Analyst': r'D:\...\Junior Data Analyst Requirements.txt',
+    'Middle Data Analyst': r'D:\...\Middle Data Analyst Requirements.txt',
+    'Senior Data Analyst': r'D:\...\Senior Data Analyst Requirements.txt',
+    'Junior Full Stack Developer': r'D:\...\Junior Full Stack Developer.txt',
+    'Middle Full Stack Developer': r'D:\...\Middle Full Stack Developer.txt',
+    'Senior Full Stack Developer': r'D:\..\Senior Full Stack Developer.txt',
+}
+
+_STOP_WORDS = {
+    'about', 'after', 'also', 'and', 'are', 'being', 'can', 'for', 'from', 'have',
+    'into', 'its', 'more', 'our', 'that', 'the', 'their', 'this', 'those', 'with',
+    'will', 'you', 'your', 'years', 'year', 'work', 'working', 'role', 'team',
 }
 
 
-# Function to read file content
 def read_txt_file(file_path):
     try:
-        with open(file_path, "r", encoding="utf-8") as file:
+        with open(file_path, 'r', encoding='utf-8') as file:
             return file.read()
-    except FileNotFoundError:
-        print(f"Error: File {file_path} not found.")
-        return None
-
-# Function to get a response from openai
-def get_openai_response(prompt, api_key):
-    openai.api_key = api_key
-
-    response = openai.ChatCompletion.create(
-        model="gpt-3.5-turbo",
-        messages=[
-            {"role": "system", "content": "You are a helpful assistant."},
-            {"role": "user", "content": prompt}
-        ]
-    )
-
-    return response["choices"][0]["message"]["content"]
+    except (OSError, UnicodeError) as error:
+        print(f'Could not read {file_path}: {error}')
+        return ''
 
 
-if __name__ == "__main__":
-    api_key = "MY-API-KEY"  # Replace with your OpenAI API key
+def extract_keywords(text, limit=10):
+    """Return frequent, locally extracted terms; no model or network call is used."""
+    tokens = re.findall(r'(?u)\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b', text.lower())
+    positions = {}
+    for index, token in enumerate(tokens):
+        if token not in _STOP_WORDS and not token.isdigit():
+            positions.setdefault(token, index)
+    counts = Counter(token for token in tokens if token in positions)
+    ordered = sorted(counts, key=lambda token: (-counts[token], positions[token]))
+    return ', '.join(ordered[:limit])
 
-    # Create SQLite database
-    conn = sqlite3.connect("job_keywords.db")
-    cursor = conn.cursor()
 
-    # Create table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS job_keywords (
-            path TEXT PRIMARY KEY,
-            job_keywords TEXT
-        )
-    """)
+def main():
+    rows = []
+    with sqlite3.connect('job_keywords.db') as connection:
+        connection.execute('CREATE TABLE IF NOT EXISTS job_keywords (path TEXT PRIMARY KEY, job_keywords TEXT)')
+        for job_title, file_path in job_files.items():
+            content = read_txt_file(file_path)
+            if not content:
+                continue
+            keywords = extract_keywords(content)
+            rows.append((job_title, keywords))
+            connection.execute(
+                'INSERT OR REPLACE INTO job_keywords(path, job_keywords) VALUES (?, ?)',
+                (job_title, keywords),
+            )
+            print(f'Processed locally: {job_title}')
 
-    # Process each file
-    job_data = []
-    for job_title, file_path in job_files.items():
-        content = read_txt_file(file_path)
-        if content:
-            prompt = f"Extract 10 key words from the following job description:\n{content}"
-            keywords = get_openai_response(prompt, api_key)
-            if keywords:
-                job_data.append((job_title, keywords))
-                cursor.execute("INSERT OR REPLACE INTO job_keywords VALUES (?, ?)", (job_title, keywords))
-                print(f"Processed: {job_title}")
+    with open('job_keywords.csv', 'w', newline='', encoding='utf-8') as output:
+        writer = csv.writer(output)
+        writer.writerow(['path', 'job key words'])
+        writer.writerows(rows)
+    print('Keyword summary saved locally.')
 
-    # Commit and close database
-    conn.commit()
-    conn.close()
 
-    # Save to CSV
-    df = pd.DataFrame(job_data, columns=["path", "job key words"])
-    df.to_csv("job_keywords.csv", index=False, encoding="utf-8")
-
-    print("Data successfully saved to database and CSV file!")
+if __name__ == '__main__':
+    main()

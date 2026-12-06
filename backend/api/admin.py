@@ -71,6 +71,9 @@ class ProtectedDeleteAdmin(admin.ModelAdmin):
 
 class CustomUserAdmin(ProtectedDeleteAdmin):
     change_list_template = "admin/customuser_changelist.html"
+    # Full superadmin privileges are provisioned outside the app UI and are
+    # never assignable through delegated administrator account management.
+    readonly_fields = ("is_superuser",)
     list_display = (
         'first_name', 'last_name', 
         'email', 'date_joined'

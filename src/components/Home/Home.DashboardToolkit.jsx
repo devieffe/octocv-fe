@@ -41,7 +41,7 @@ const DashboardToolkit = () => (
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
-        className="grid md:grid-cols-3 gap-6 list-none m-0 p-0"
+        className="grid grid-cols-1 md:grid-cols-3 gap-6 list-none m-0 p-0"
         role="list"
       >
         {DASHBOARD_FEATURES.map(({ icon: Icon, title, text }) => (
@@ -53,7 +53,7 @@ const DashboardToolkit = () => (
             <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
               <Icon size={20} className="text-red-400" aria-hidden="true" />
             </div>
-            <h3 className="text-white font-semibold text-lg">{title}</h3>
+            <h3 className="text-white font-semibold text-lg md:text-xl lg:text-lg leading-[0.9]">{title}</h3>
             <p className="text-gray-400 text-sm leading-relaxed flex-1">{text}</p>
           </motion.li>
         ))}

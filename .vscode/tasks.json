@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Django: Stable local server",
+      "type": "shell",
+      "command": "sh backend/scripts/dev_server.sh",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "django",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting Django at|Django is already responding",
+          "endsPattern": "Starting development server at|Django is already responding"
+        }
+      },
+      "runOptions": { "instanceLimit": 1 }
+    }
+  ]
+}

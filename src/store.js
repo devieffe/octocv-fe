@@ -4,6 +4,7 @@ import storage from "redux-persist/lib/storage"; // defaults to localStorage for
 import authReducer from "./slices/authSlice";
 import cvReducer from "./slices/cvSlice";
 import questionnaireReducer from "./slices/questionnaireSlice";
+import dashboardMenuReducer from "./slices/dashboardMenuSlice";
 
 // Configure persistence for auth only
 const authPersistConfig = {
@@ -20,6 +21,7 @@ export const store = configureStore({
     auth: persistedAuthReducer,
     cv: cvReducer,
     questionnaire: questionnaireReducer,
+    dashboardMenu: dashboardMenuReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

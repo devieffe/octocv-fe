@@ -1,5 +1,3 @@
-from django.shortcuts import render
-from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -7,19 +5,18 @@ from rest_framework import generics
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework import viewsets
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.permissions import IsAdminUser
 from rest_framework import filters
 from django_filters.rest_framework import DjangoFilterBackend
-from django.db.models import Q
-from django.db import transaction
-from .extract_doc import extract_text_doc
-from .extract_pdf import extract_plain_text_pdf
-from .parse_cv_ai import get_json
-from .parse_links import parse_links
-from .create_docx_cv import create_new_cv_docx
-import os, tempfile, json, ast, traceback, re
+from django.db.models import Value
+from django.db.models.functions import Concat
+from .cv_templates import CV_TEMPLATE_CATALOG
+from .cv_processing import CVInputError, analyze_uploaded_cv, generate_cv, generate_account_cv
+from .cv_account_data import build_cv_account_data
+import os, tempfile, ast
 from .permissions import HasPassedTests
 from rest_framework.exceptions import ValidationError
 from rest_framework.exceptions import PermissionDenied
@@ -27,16 +24,12 @@ from rest_framework.exceptions import NotFound
 from django.utils import timezone
 from datetime import timedelta
 from django.conf import settings
-from pathlib import Path
 from django.http import FileResponse, Http404
-from django.urls import reverse
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils.http import urlsafe_base64_decode
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.password_validation import validate_password
-import random
-import copy
 from django.http import HttpResponse
 from openpyxl import Workbook
 from rest_framework.pagination import PageNumberPagination
@@ -57,38 +50,22 @@ from .models import (
     CustomUser,
     PendingEmailChange,
     Languages,
-    ProjectExamples,
     CareerMap,
 )
 
 from .serializers import (
     UserSerializer,
-    GeneralUserInfoSerializer,
-    EducationSerializer,
-    EmploymentSerializer,
-    ProjectsSerializer,    
-    CertificationsSerializer,
     JobTitleSerializer,
-    CoursesSerializer,
     CustomTokenObtainPairSerializer,
-    CVSerializer,
-    UserNameSerializer,
+    UserProfileNameSerializer,
     EmailChangeRequestSerializer,
     UserListSerializer,
     UserDetailSerializer,
-    LanguagesSerializer,
     LanguageNameSerializer,
-    ProjectExamplesSerializer,
     CareerMapSerializer,
 )
 
 User = get_user_model()
-
-# Path to the new CV template file on server
-TEMPLATE_DOCX = os.getenv('TEMPLATE_DOCX')
-cv_template = Path(settings.BASE_DIR) / 'data' / TEMPLATE_DOCX
-
-SERVER_URL = os.getenv('SERVER_URL')
 
 def download_cv(request, filename):
     temp_dir = tempfile.gettempdir()
@@ -97,234 +74,143 @@ def download_cv(request, filename):
     if os.path.exists(file_path):
         return FileResponse(open(file_path, 'rb'), 
             as_attachment=True, filename=filename)
-    else:
-        raise Http404("File not found")
+
+    raise Http404("File not found")
+
+def _parse_list_setting(raw_value, fallback):
+    if not raw_value:
+        return fallback
+    try:
+        parsed = ast.literal_eval(raw_value)
+        if isinstance(parsed, list) and parsed:
+            return parsed
+    except (ValueError, SyntaxError):
+        pass
+    return fallback
+
+
+def _build_user_info(user):
+    info = getattr(user, "general_user_info", None)
+    general_info = None
+    if info is not None:
+        general_info = {
+            "full_name": info.full_name,
+            "occupation": info.occupation,
+            "profile_or_career_objective": info.profile_or_career_objective,
+            "phone": info.phone,
+            "address": info.address,
+            "LinkedIn": info.LinkedIn,
+            "GitHub": info.GitHub,
+            "personal_website_or_portfolio": info.personal_website_or_portfolio,
+            "spoken_languages": info.spoken_languages or [],
+            "skills": list(info.skills.values_list("skill", flat=True)),
+        }
+    return {
+        "id": user.id,
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "is_staff": user.is_staff,
+        "is_superuser": user.is_superuser,
+        "is_email_verified": user.is_email_verified,
+        "date_joined": user.date_joined.isoformat() if user.date_joined else None,
+        "motivation_grade": user.motivation_grade,
+        "computer_literacy_grade": user.computer_literacy_grade,
+        "problem_solving_grade": user.problem_solving_grade,
+        "general_info": general_info,
+    }
+
 
 class CareerPathView(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated, HasPassedTests]
+    permission_classes = [AllowAny]
     queryset = Courses.objects.all()
     serializer_class = JobTitleSerializer
 
-class UploadCVView(APIView):
-    permission_classes = [IsAuthenticated, HasPassedTests]
+
+class CVTemplateListView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(CV_TEMPLATE_CATALOG)
+
+
+class CVAccountDataView(APIView):
+    """Return the signed-in user's saved CV facts for the future AI engine."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        response = Response(build_cv_account_data(request.user))
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class PreviewCVCheckView(APIView):
+    """Lightweight unauthenticated CV readability pre-check for guest preview."""
+    permission_classes = [AllowAny]
     parser_classes = [MultiPartParser, FormParser]
 
-    def post(self,request, *args,**kwargs):
+    def post(self, request):
         try:
-            uploaded_file = request.FILES.get('file')
-            job = request.data.get('job_title')
-            language = request.data.get('language')
-            file_name = uploaded_file.name
-            user = request.user
+            analysis = analyze_uploaded_cv(request.FILES.get('file'))
+        except CVInputError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception:
+            return Response(
+                {'error': 'Could not read text from this file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        analysis['valid'] = True
+        analysis['has_linkedin'] = bool(analysis['cv']['personal']['LinkedIn'])
+        analysis['has_github'] = bool(analysis['cv']['personal']['GitHub'])
+        analysis['message'] = 'CV read locally. Review the extracted sections and improvement suggestions below.'
+        return Response(analysis, status=status.HTTP_200_OK)
 
-            try:
-                headers = Languages.objects.get(language=language)
-            except Languages.DoesNotExist:
-                headers = Languages.objects.get(language="English")
-            serializer = LanguagesSerializer(headers)
-            cv_summary = serializer.data["cv_summary"]
-            cv_skills = serializer.data["cv_skills"]
-            cv_projects = serializer.data["cv_projects"]
-            cv_experience = serializer.data["cv_experience"]
-            cv_certifications = serializer.data["cv_certifications"]
-            cv_education = serializer.data["cv_education"]
-            cv_languages = serializer.data["cv_languages"]
-            language_id = serializer.data["id"]
+class BaseCVUploadView(APIView):
+    parser_classes = [MultiPartParser, FormParser]
+    staff = False
 
-            try:
-                course = Courses.objects.get(job_title=job)
-            except Courses.DoesNotExist:
-                return Response({"error": "Career path not chosen"}, 
-                    status=status.HTTP_404_NOT_FOUND)
-            serializer = CoursesSerializer(course)
-            course_data = serializer.data
-            course_title = course_data["course_title"]
+    def post(self, request, *args, **kwargs):
+        return generate_cv(request, staff=self.staff)
 
-            # Get 3 project examples
-            all_course_projects = course_data["course_projects"]
-            course_projects = [
-                project
-                for project in all_course_projects
-                if project.get("language_id") == language_id
-            ]
-            if len(course_projects) > 3:
-                course_projects = random.sample(course_projects, 3)
-            allowed_fields = {'title', 'description', 'features'}
-            course_projects = [
-                {key: project[key] for key in allowed_fields if key in project}
-                for project in course_projects
-            ]
 
-            new_capabilities = '; '.join(
-                [a["capability"] for a in course_data["capabilities"]]
-                )
-            new_skills = ', '.join(
-                [a["skill"] for a in course_data["course_skills"]]
-                )
+class UploadCVView(BaseCVUploadView):
+    permission_classes = [IsAuthenticated, HasPassedTests]
 
-            if not uploaded_file:
-                return Response({"error": "No file uploaded"}, 
-                    status=status.HTTP_400_BAD_REQUEST)
-            
-            if uploaded_file.size > 5 * 1024 * 1024:  # 5MB limit
-                return Response({'error': 'File is too large'}, 
-                    status=status.HTTP_400_BAD_REQUEST)
-            
 
-            # Placeholder for PDF parsing logic, example of final object for saving data in db below
-            # file_obj = uploaded_file
-            if file_name.lower().endswith('pdf') or file_name.lower().endswith('doc') or file_name.lower().endswith('docx'):
-                with tempfile.NamedTemporaryFile(delete=False) as temp_file:
-                    for chunk in uploaded_file.chunks():
-                        temp_file.write(chunk)
-                    temp_file_path = temp_file.name
-            else:
-                return Response({'error':'Invalid file format'}, 
-                    status=status.HTTP_400_BAD_REQUEST)
-            
-            if file_name.lower().endswith('pdf'):
-                text, links = extract_plain_text_pdf(temp_file_path)
-            elif file_name.lower().endswith('doc') or file_name.lower().endswith('docx'):
-                text, links = extract_text_doc(temp_file_path)
-            os.remove(temp_file_path)
+class GenerateAccountCVView(APIView):
+    """Use account facts and local model edits to render a CV without an upload."""
+    permission_classes = [IsAuthenticated, HasPassedTests]
 
-            # checking the length of the extracted text
-            if len(text) > 4096:
-                return Response({'error': 'Your CV is too long. Try reducing its size'}, status=status.HTTP_400_BAD_REQUEST)
-            elif len(text) < 256:
-                return Response({'error': 'Your CV is too short or it is impossible to extract text from it'}, status=status.HTTP_400_BAD_REQUEST)
+    def post(self, request):
+        return generate_account_cv(request)
 
-            # get AI response
-            ai_response = get_json(text, job, new_capabilities, new_skills, language)
 
-            # prepare AI response in JSON format
-            if ai_response.startswith('```json'):
-                ai_response = ai_response[6:]
-            if ai_response.endswith('```'):
-                ai_response = ai_response[:-3]
-            ai_response = ai_response[:ai_response.rfind('}')+1]
-            ai_response = ai_response[ai_response.find('{'):]
-            ai_response.strip()
-            
-            # convert AI response to JSON
-            try:
-                json_cv = json.loads(ai_response)
-            except json.JSONDecodeError as e:
-                return Response({'error': str(e)}, 
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-            else:
-                if 'error' in json_cv: # AI thinks this is not a CV or the text after the parsing is unreadable
-                    return Response({'error': json_cv['error']}, 
-                        status=status.HTTP_400_BAD_REQUEST)
-
-            json_cv['position'] = job
-            linkedin_link, github_link = parse_links(links)
-            json_cv['personal']['LinkedIn'] = linkedin_link
-            json_cv['personal']['GitHub'] = github_link
-            
-            # correct the CV fields if necessary
-            if not json_cv['personal']['full_name']:
-                json_cv['personal']['full_name'] = ' '.join([user.first_name, user.last_name])
-            if not json_cv['personal']['email']:
-                json_cv['personal']['email'] = user.email
-
-            # Create a copy of json_cv for DB
-            json_db = copy.deepcopy(json_cv)
-
-            # Add the DI course to the CV
-            json_cv['education'].insert(0, {
-                "degree": course_title, "institution": "Developers Institute", 
-                "location": "Tel Aviv, Israel", "graduation_date": None
-            })
-
-            # Add 3 project examples to the CV
-            real_projects = json_cv.get('projects')
-            if not isinstance(real_projects, list):
-                real_projects = []
-            json_cv['projects'] = course_projects + real_projects
-            json_cv['cv_summary'] = cv_summary
-            json_cv['cv_skills'] = cv_skills
-            json_cv['cv_projects'] = cv_projects
-            json_cv['cv_experience'] = cv_experience
-            json_cv['cv_certifications'] = cv_certifications
-            json_cv['cv_education'] = cv_education
-            json_cv['cv_languages'] = cv_languages
-
-            # create and write new CV file & add data to the database
-            temp_dir = tempfile.gettempdir()
-            custom_filename = '_'.join([json_cv['personal']['full_name'], "OctoCV.docx"])
-            custom_filename = re.sub(r"\s+", "_", custom_filename)
-            new_cv_docx = os.path.join(temp_dir, custom_filename)
-            try:
-                with open(new_cv_docx, 'wb') as temp_file:
-                    create_new_cv_docx(json_cv, cv_template, new_cv_docx)
-            except Exception as e:
-                return Response({'error': str(e)}, 
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-            download_url = SERVER_URL + reverse("download_cv", 
-                kwargs={"filename": custom_filename}).lstrip("/")
-
-            # Here - atomically save
-            try:
-                with transaction.atomic():
-                    serializer = CVSerializer(
-                        data=json_db, context={'request': request}
-                    )
-                    if not serializer.is_valid():
-                        raise Exception(serializer.errors)
-                    serializer.save()
-            except Exception as e:
-                # Any error during save() will rollback all DB operations, 
-                # including get_or_create for Skills
-                return Response({
-                    'message': 'New CV created successfully, but write to database failed',
-                    'error': str(e),
-                    'url': download_url
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-            return Response({
-                'message': 'New CV created successfully',
-                'url': download_url
-            }, status=status.HTTP_201_CREATED)
-            
-        except Exception as e:
-            print("ERROR:", e)
-            traceback.print_exc()
-            return Response({"error": "Internal server error"}, status=500)
-
-class SubmitMotivationTestView(APIView):
+class SubmitAssessmentView(APIView):
     permission_classes = [IsAuthenticated]
+    grade_field = None
 
     def post(self, request):
         user = request.user
-        
-        if user.motivation_grade is not None:
+        if getattr(user, self.grade_field) is not None:
             raise PermissionDenied("You have already taken this test")
-
         responses = request.data.get("responses")
         if not isinstance(responses, list):
             raise ValidationError("The responses field must be a list")
+        setattr(user, self.grade_field, self.calculate_grade(responses))
+        user.save(update_fields=[self.grade_field])
+        return Response({"message": "The test result has been saved"})
 
-        weights_str = settings.MOTIVATION_WEIGHTS
-        weights = ast.literal_eval(weights_str)
 
+class SubmitMotivationTestView(SubmitAssessmentView):
+    grade_field = 'motivation_grade'
+
+    def calculate_grade(self, responses):
+        weights = _parse_list_setting(settings.MOTIVATION_WEIGHTS, [1] * 20)
         if len(responses) != len(weights):
             raise ValidationError("Responses and weights must have the same length")
-        for i, r in enumerate(responses):
-            if not isinstance(r, int) or r < 0:
-                raise ValidationError("Answer values must be non-negative integers")
-
-        # Weighted average calculation
-        weighted_sum = sum(r * w for r, w in zip(responses, weights))
-        total_weight = sum(weights)
-
-        grade = round(weighted_sum / total_weight)
-        user.motivation_grade = grade
-        user.save()
-
-        return Response({
-            "message": "The test result has been saved"
-        })
+        if any(not isinstance(value, int) or value < 0 for value in responses):
+            raise ValidationError("Answer values must be non-negative integers")
+        return round(sum(value * weight for value, weight in zip(responses, weights)) / sum(weights))
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -333,10 +219,19 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = UserSerializer(data=request.data)
         if serializer.is_valid():
-            print("== serializer is valid ==")
             serializer.save()
+            email_confirmation_required = settings.EMAIL_VERIFICATION_REQUIRED and settings.EMAIL_NOTIFICATIONS_ENABLED
+            email_sent = bool(getattr(serializer, 'email_sent', False))
             return Response({
-                'message': 'Registration successful. Check your email for confirmation.'
+                'message': (
+                    'Registration successful. Check your email for confirmation.'
+                    if email_confirmation_required and email_sent
+                    else 'Your account was created, but the confirmation email could not be sent.'
+                    if email_confirmation_required
+                    else 'Registration successful. You can now sign in without email confirmation.'
+                ),
+                'email_confirmation_required': email_confirmation_required,
+                'email_sent': email_sent,
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, 
             status=status.HTTP_400_BAD_REQUEST)
@@ -345,6 +240,12 @@ class VerifyEmailView(APIView):
     permission_classes = [AllowAny]
     
     def get(self, request):
+        if not (settings.EMAIL_VERIFICATION_REQUIRED and settings.EMAIL_NOTIFICATIONS_ENABLED):
+            return Response({
+                'message': 'Email verification is disabled. You can sign in directly.',
+                'verification_disabled': True,
+            })
+
         token = request.query_params.get('token')
         user_id = verify_email_token(token)
         if not user_id:
@@ -362,10 +263,211 @@ class VerifyEmailView(APIView):
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
 
+
+def _get_or_create_oauth_user(email, given_name, family_name):
+    """Find or create a verified CustomUser for an OAuth login."""
+    user = User.objects.filter(email__iexact=email).first()
+    if user is None:
+        user = User.objects.create_user(
+            email=email,
+            first_name=(given_name or 'OAuth')[:40],
+            last_name=(family_name or 'User')[:40],
+            is_email_verified=True,
+        )
+    elif not user.is_email_verified:
+        user.is_email_verified = True
+        user.save(update_fields=['is_email_verified'])
+    return user
+
+
+def _issue_oauth_jwt_response(user):
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    refresh = RefreshToken.for_user(user)
+    return Response(
+        {
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'is_staff': user.is_staff,
+            'user_info': _build_user_info(user),
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+class GoogleAuthView(APIView):
+    """Verify a Google ID token or OAuth2 access token and issue SimpleJWT tokens."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        import httpx
+
+        credential = request.data.get('credential')
+        access_token = request.data.get('access_token')
+        if not credential and not access_token:
+            return Response(
+                {'error': 'Google credential or access_token is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        google_client_id = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                if credential:
+                    resp = client.get(
+                        'https://oauth2.googleapis.com/tokeninfo',
+                        params={'id_token': credential},
+                    )
+                    if resp.status_code != 200:
+                        return Response(
+                            {'error': 'Invalid Google ID token.'},
+                            status=status.HTTP_401_UNAUTHORIZED,
+                        )
+                    info = resp.json()
+                    if google_client_id and info.get('aud') != google_client_id:
+                        return Response(
+                            {'error': 'Google token audience mismatch.'},
+                            status=status.HTTP_401_UNAUTHORIZED,
+                        )
+                    email_verified = str(info.get('email_verified', '')).lower() == 'true'
+                else:
+                    resp = client.get(
+                        'https://www.googleapis.com/oauth2/v3/userinfo',
+                        headers={'Authorization': f'Bearer {access_token}'},
+                    )
+                    if resp.status_code != 200:
+                        return Response(
+                            {'error': 'Invalid Google access token.'},
+                            status=status.HTTP_401_UNAUTHORIZED,
+                        )
+                    info = resp.json()
+                    email_verified = bool(info.get('email_verified'))
+        except httpx.HTTPError:
+            return Response(
+                {'error': 'Could not reach Google authentication service.'},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        email = (info.get('email') or '').strip().lower()
+        if not email or not email_verified:
+            return Response(
+                {'error': 'Google account email is missing or not verified.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        given_name = (info.get('given_name') or '').strip()
+        family_name = (info.get('family_name') or '').strip()
+        if not given_name and info.get('name'):
+            parts = info['name'].strip().split(None, 1)
+            given_name = parts[0]
+            family_name = parts[1] if len(parts) > 1 else 'User'
+
+        user = _get_or_create_oauth_user(email, given_name or 'Google', family_name or 'User')
+        return _issue_oauth_jwt_response(user)
+
+
+class GitHubAuthView(APIView):
+    """Exchange a GitHub OAuth code for an access token and issue SimpleJWT tokens."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        import httpx
+
+        code = request.data.get('code')
+        redirect_uri = request.data.get('redirect_uri')
+        if not code:
+            return Response(
+                {'error': 'GitHub authorization code is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        client_id = os.getenv('GITHUB_CLIENT_ID', '').strip()
+        client_secret = os.getenv('GITHUB_CLIENT_SECRET', '').strip()
+        if not client_id or not client_secret:
+            return Response(
+                {'error': 'GitHub OAuth is not configured on the server.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                token_payload = {
+                    'client_id': client_id,
+                    'client_secret': client_secret,
+                    'code': code,
+                }
+                if redirect_uri:
+                    token_payload['redirect_uri'] = redirect_uri
+
+                token_resp = client.post(
+                    'https://github.com/login/oauth/access_token',
+                    json=token_payload,
+                    headers={'Accept': 'application/json'},
+                )
+                if token_resp.status_code != 200:
+                    return Response(
+                        {'error': 'Failed to exchange GitHub authorization code.'},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+                gh_token = token_resp.json().get('access_token')
+                if not gh_token:
+                    return Response(
+                        {'error': token_resp.json().get('error_description', 'Invalid GitHub code.')},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+
+                gh_headers = {
+                    'Authorization': f'Bearer {gh_token}',
+                    'Accept': 'application/vnd.github+json',
+                }
+                user_resp = client.get('https://api.github.com/user', headers=gh_headers)
+                if user_resp.status_code != 200:
+                    return Response(
+                        {'error': 'Failed to fetch GitHub user profile.'},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+                gh_user = user_resp.json()
+
+                email = (gh_user.get('email') or '').strip().lower()
+                if not email:
+                    emails_resp = client.get('https://api.github.com/user/emails', headers=gh_headers)
+                    if emails_resp.status_code == 200:
+                        verified_emails = [
+                            e for e in emails_resp.json() if e.get('verified') and e.get('email')
+                        ]
+                        primary = next((e for e in verified_emails if e.get('primary')), None)
+                        chosen = primary or (verified_emails[0] if verified_emails else None)
+                        if chosen:
+                            email = chosen['email'].strip().lower()
+        except httpx.HTTPError:
+            return Response(
+                {'error': 'Could not reach GitHub authentication service.'},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        if not email:
+            return Response(
+                {'error': 'No verified email found on this GitHub account.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        full_name = (gh_user.get('name') or gh_user.get('login') or 'GitHub User').strip()
+        parts = full_name.split(None, 1)
+        given_name = parts[0]
+        family_name = parts[1] if len(parts) > 1 else 'User'
+
+        user = _get_or_create_oauth_user(email, given_name, family_name)
+        return _issue_oauth_jwt_response(user)
+
 class ResendVerificationEmailView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        if not (settings.EMAIL_VERIFICATION_REQUIRED and settings.EMAIL_NOTIFICATIONS_ENABLED):
+            return Response({
+                'error': 'Email verification is disabled. You can sign in directly.'
+            }, status=status.HTTP_410_GONE)
+
         email = request.data.get('email')
         if not email:
             return Response({'error': 'Email is required.'}, 
@@ -422,18 +524,25 @@ class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        if not settings.EMAIL_NOTIFICATIONS_ENABLED:
+            return Response({
+                'error': 'Email notifications are temporarily disabled, so password reset by email is unavailable.'
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
         email = request.data.get('email')
+        reset_url = None
 
         try:
             user = User.objects.get(email=email)
-            reset_url = send_password_reset_email(user) # FOR TESTING PURPOSES ONLY !!!
+            reset_url = send_password_reset_email(user)
         except User.DoesNotExist:
             # Don't leak info: respond with success anyway
             pass
 
-        return Response({'message': 'If a user with this email exists, a password reset link was sent.',
-        'reset_url': reset_url # FOR TESTING PURPOSES ONLY !!!
-        }, status=status.HTTP_200_OK)
+        payload = {'message': 'If a user with this email exists, a password reset link was sent.'}
+        if settings.DEBUG and reset_url:
+            payload['reset_url'] = reset_url
+        return Response(payload, status=status.HTTP_200_OK)
 
 class PasswordResetConfirmView(APIView):
     permission_classes = [AllowAny]
@@ -490,17 +599,56 @@ class DeleteAccountView(APIView):
 class UpdateProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def put(self, request):
+    def _update(self, request):
         user = request.user
-        serializer = UserNameSerializer(user, data=request.data, partial=True)
-        
-        if serializer.is_valid():
-            serializer.save()
-            return Response({'message': 'Profile updated successfully'}, 
-                status=status.HTTP_200_OK)
-        
-        return Response(serializer.errors, 
-            status=status.HTTP_400_BAD_REQUEST)
+        serializer = UserProfileNameSerializer(user, data=request.data, partial=True)
+
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer.save()
+
+        info_fields = (
+            "occupation",
+            "phone",
+            "address",
+            "LinkedIn",
+            "GitHub",
+            "personal_website_or_portfolio",
+            "profile_or_career_objective",
+        )
+        incoming_info = {
+            field: request.data[field]
+            for field in info_fields
+            if field in request.data
+        }
+        if incoming_info:
+            info, _ = GeneralUserInfo.objects.get_or_create(
+                user=user,
+                defaults={
+                    "full_name": f"{user.first_name} {user.last_name}".strip() or user.email,
+                    "email": user.email,
+                    "new_profile": "",
+                },
+            )
+            for field, val in incoming_info.items():
+                setattr(info, field, val if val != "" else None)
+            info.full_name = f"{user.first_name} {user.last_name}".strip() or info.full_name
+            info.save()
+
+        return Response(
+            {
+                "message": "Profile updated successfully",
+                "user_info": _build_user_info(user),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def put(self, request):
+        return self._update(request)
+
+    def patch(self, request):
+        return self._update(request)
 
 class RequestEmailChangeView(APIView):
     permission_classes = [IsAuthenticated]
@@ -509,6 +657,22 @@ class RequestEmailChangeView(APIView):
         serializer = EmailChangeRequestSerializer(data=request.data)
         if serializer.is_valid():
             new_email = serializer.validated_data['new_email']
+            if not settings.EMAIL_VERIFICATION_REQUIRED:
+                user = request.user
+                user.email = new_email
+                user.is_email_verified = True
+                user.save(update_fields=['email', 'is_email_verified'])
+                PendingEmailChange.objects.filter(user=user).delete()
+                return Response({
+                    'message': 'Email updated without confirmation.',
+                    'email': user.email,
+                })
+
+            if not settings.EMAIL_NOTIFICATIONS_ENABLED:
+                return Response({
+                    'error': 'Email notifications are temporarily disabled, so email changes cannot be confirmed.'
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
             obj, _ = PendingEmailChange.objects.update_or_create(
                 user=request.user,
                 defaults={'new_email': new_email}
@@ -524,6 +688,11 @@ class ConfirmEmailChangeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        if not (settings.EMAIL_VERIFICATION_REQUIRED and settings.EMAIL_NOTIFICATIONS_ENABLED):
+            return Response({
+                'error': 'Email confirmation is disabled. Change your email directly in settings.'
+            }, status=status.HTTP_410_GONE)
+
         token = request.query_params.get('token')
         user, email = verify_email_change_token(token) # Token verification
 
@@ -549,77 +718,29 @@ class ConfirmEmailChangeView(APIView):
         pending.delete()
         return Response({'message': 'Email successfully updated.'})
 
-class SubmitLiteracyTestView(APIView):
-    permission_classes = [IsAuthenticated]
+class SubmitMultipleChoiceTestView(SubmitAssessmentView):
+    answers_setting = None
+    default_answers = None
 
-    def post(self, request):
-        user = request.user
-        
-        if user.computer_literacy_grade is not None:
-            raise PermissionDenied("You have already taken this test")
-
-        responses = request.data.get("responses")
-        if not isinstance(responses, list):
-            raise ValidationError("The responses field must be a list")
-
-        correct_answers_str = settings.LITERACY_CORRECT_ANSWERS
-        correct_answers = ast.literal_eval(correct_answers_str)
-
+    def calculate_grade(self, responses):
+        correct_answers = _parse_list_setting(getattr(settings, self.answers_setting), self.default_answers)
         if len(responses) != len(correct_answers):
-            raise ValidationError(
-                "Number of responses does not match number of correct answers"
-            )
-        allowed_letters = {'A', 'B', 'C', 'D'}
-        for i, r in enumerate(responses):
-            if not isinstance(r, str) or not (r in allowed_letters):
-                raise ValidationError("Answer values must be letters A...D")
+            raise ValidationError("Number of responses does not match number of correct answers")
+        if any(not isinstance(value, str) or value not in {'A', 'B', 'C', 'D'} for value in responses):
+            raise ValidationError("Answer values must be letters A...D")
+        return get_grade(sum(value == correct for value, correct in zip(responses, correct_answers)))
 
-        # How many answers are correct?
-        score = sum(r == c for r, c in zip(responses, correct_answers))
 
-        grade = get_grade(score)
-        user.computer_literacy_grade = grade
-        user.save()
+class SubmitLiteracyTestView(SubmitMultipleChoiceTestView):
+    grade_field = 'computer_literacy_grade'
+    answers_setting = 'LITERACY_CORRECT_ANSWERS'
+    default_answers = ["B", "C", "C", "B", "D", "B", "B", "A", "C", "C"]
 
-        return Response({
-            "message": "The test result has been saved"
-        })
 
-class SubmitLogicTestView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        user = request.user
-        
-        if user.problem_solving_grade is not None:
-            raise PermissionDenied("You have already taken this test")
-
-        responses = request.data.get("responses")
-        if not isinstance(responses, list):
-            raise ValidationError("The responses field must be a list")
-
-        correct_answers_str = settings.LOGIC_CORRECT_ANSWERS
-        correct_answers = ast.literal_eval(correct_answers_str)
-
-        if len(responses) != len(correct_answers):
-            raise ValidationError(
-                "Number of responses does not match number of correct answers"
-            )
-        allowed_letters = {'A', 'B', 'C', 'D'}
-        for i, r in enumerate(responses):
-            if not isinstance(r, str) or not (r in allowed_letters):
-                raise ValidationError("Answer values must be letters A...D")
-
-        # How many answers are correct?
-        score = sum(r == c for r, c in zip(responses, correct_answers))
-
-        grade = get_grade(score)
-        user.problem_solving_grade = grade
-        user.save()
-
-        return Response({
-            "message": "The test result has been saved"
-        })
+class SubmitLogicTestView(SubmitMultipleChoiceTestView):
+    grade_field = 'problem_solving_grade'
+    answers_setting = 'LOGIC_CORRECT_ANSWERS'
+    default_answers = ["B", "B", "B", "B", "A", "A", "B", "C", "C", "C"]
 
 class PassedTestsView(APIView):
     permission_classes = [IsAuthenticated]
@@ -637,24 +758,17 @@ class ShowProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        user = request.user
-        user_info = {
-            "username": user.username,
-            "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name
-        }
-        return Response({"user_info": user_info})
+        return Response({"user_info": _build_user_info(request.user)})
 
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
 def export_students_to_excel(request):
-    if not request.user.is_authenticated or not request.user.is_staff:
-        return HttpResponse(status=403)
-
     users = User.objects.filter(
         is_staff=False, 
         is_superuser=False, 
         is_email_verified=True
-    ).select_related()
+    ).select_related('general_user_info')
 
     wb = Workbook()
     ws = wb.active
@@ -668,7 +782,7 @@ def export_students_to_excel(request):
     ws.append(headers)
 
     for user in users:
-        info = GeneralUserInfo.objects.filter(user=user).first()
+        info = getattr(user, 'general_user_info', None)
 
         row = [
             user.id,            
@@ -705,167 +819,10 @@ class ClearTestsView(APIView):
             "message": "The test results have been deleted."
         })
 
-class UploadCVByStaffView(APIView):
+class UploadCVByStaffView(BaseCVUploadView):
     permission_classes = [IsAuthenticated, IsAdminUser]
-    parser_classes = [MultiPartParser, FormParser]
+    staff = True
 
-    def post(self,request, *args,**kwargs):
-        try:
-            uploaded_file = request.FILES.get('file')
-            job = request.data.get('job_title')
-            language = request.data.get('language')
-            file_name = uploaded_file.name
-
-            try:
-                headers = Languages.objects.get(language=language)
-            except Languages.DoesNotExist:
-                headers = Languages.objects.get(language="English")
-            serializer = LanguagesSerializer(headers)
-            cv_summary = serializer.data["cv_summary"]
-            cv_skills = serializer.data["cv_skills"]
-            cv_projects = serializer.data["cv_projects"]
-            cv_experience = serializer.data["cv_experience"]
-            cv_certifications = serializer.data["cv_certifications"]
-            cv_education = serializer.data["cv_education"]
-            cv_languages = serializer.data["cv_languages"]
-            language_id = serializer.data["id"]
-
-            try:
-                course = Courses.objects.get(job_title=job)
-            except Courses.DoesNotExist:
-                return Response({"error": "Career path not found"}, 
-                    status=status.HTTP_404_NOT_FOUND)
-            serializer = CoursesSerializer(course)
-            course_data = serializer.data
-            course_title = course_data["course_title"]
-
-            # Get 3 project examples
-            all_course_projects = course_data["course_projects"]
-            course_projects = [
-                project
-                for project in all_course_projects
-                if project.get("language_id") == language_id
-            ]
-            if len(course_projects) > 3:
-                course_projects = random.sample(course_projects, 3)
-            allowed_fields = {'title', 'description', 'features'}
-            course_projects = [
-                {key: project[key] for key in allowed_fields if key in project}
-                for project in course_projects
-            ]
-
-            new_capabilities = '; '.join(
-                [a["capability"] for a in course_data["capabilities"]]
-                )
-            new_skills = ', '.join(
-                [a["skill"] for a in course_data["course_skills"]]
-                )
-
-            if not uploaded_file:
-                return Response({"error": "No file uploaded"}, 
-                    status=status.HTTP_400_BAD_REQUEST)
-            
-            if uploaded_file.size > 5 * 1024 * 1024:  # 5MB limit
-                return Response({'error': 'File is too large'}, 
-                    status=status.HTTP_400_BAD_REQUEST)
-            
-
-            # Placeholder for PDF parsing logic, example of final object for saving data in db below
-            if file_name.lower().endswith('pdf') or file_name.lower().endswith('doc') or file_name.lower().endswith('docx'):
-                with tempfile.NamedTemporaryFile(delete=False) as temp_file:
-                    for chunk in uploaded_file.chunks():
-                        temp_file.write(chunk)
-                    temp_file_path = temp_file.name
-            else:
-                return Response({'error':'Invalid file format'}, 
-                    status=status.HTTP_400_BAD_REQUEST)
-            
-            if file_name.lower().endswith('pdf'):
-                text, links = extract_plain_text_pdf(temp_file_path)
-            elif file_name.lower().endswith('doc') or file_name.lower().endswith('docx'):
-                text, links = extract_text_doc(temp_file_path)
-            os.remove(temp_file_path)
-
-            # checking the length of the extracted text
-            if len(text) > 4096:
-                return Response({'error': 'Your CV is too long. Try reducing its size'}, status=status.HTTP_400_BAD_REQUEST)
-            elif len(text) < 256:
-                return Response({'error': 'Your CV is too short or it is impossible to extract text from it'}, status=status.HTTP_400_BAD_REQUEST)
-
-            # get AI response
-            ai_response = get_json(text, job, new_capabilities, new_skills, language)
-
-            # prepare AI response in JSON format
-            if ai_response.startswith('```json'):
-                ai_response = ai_response[6:]
-            if ai_response.endswith('```'):
-                ai_response = ai_response[:-3]
-            ai_response = ai_response[:ai_response.rfind('}')+1]
-            ai_response = ai_response[ai_response.find('{'):]
-            ai_response.strip()
-            
-            # convert AI response to JSON
-            try:
-                json_cv = json.loads(ai_response)
-            except json.JSONDecodeError as e:
-                return Response({'error': str(e)}, 
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-            else:
-                if 'error' in json_cv: # AI thinks this is not a CV or the text after the parsing is unreadable
-                    return Response({'error': json_cv['error']}, 
-                        status=status.HTTP_400_BAD_REQUEST)
-
-            json_cv['position'] = job
-            linkedin_link, github_link = parse_links(links)
-            json_cv['personal']['LinkedIn'] = linkedin_link
-            json_cv['personal']['GitHub'] = github_link
-            json_cv['cv_summary'] = cv_summary
-            json_cv['cv_skills'] = cv_skills
-            json_cv['cv_projects'] = cv_projects
-            json_cv['cv_experience'] = cv_experience
-            json_cv['cv_certifications'] = cv_certifications
-            json_cv['cv_education'] = cv_education
-            json_cv['cv_languages'] = cv_languages
-            
-            # correct the CV fields if necessary
-            if not json_cv['personal']['full_name']:
-                json_cv['personal']['full_name'] = 'Nameless_Person'
-
-            # Add the DI course to the CV
-            json_cv['education'].insert(0, {
-                "degree": course_title, "institution": "Developers Institute", 
-                "location": "Tel Aviv, Israel", "graduation_date": None
-            })
-
-            # Add 3 project examples to the CV
-            real_projects = json_cv.get('projects')
-            if not isinstance(real_projects, list):
-                real_projects = []
-            json_cv['projects'] = course_projects + real_projects
-
-            # create and write new CV file & add data to the database
-            temp_dir = tempfile.gettempdir()
-            custom_filename = '_'.join([json_cv['personal']['full_name'], "OctoCV.docx"])
-            custom_filename = re.sub(r"\s+", "_", custom_filename)
-            new_cv_docx = os.path.join(temp_dir, custom_filename)
-            try:
-                with open(new_cv_docx, 'wb') as temp_file:
-                    create_new_cv_docx(json_cv, cv_template, new_cv_docx)
-            except Exception as e:
-                return Response({'error': str(e)}, 
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-            download_url = SERVER_URL + reverse("download_cv", 
-                kwargs={"filename": custom_filename}).lstrip("/")
-
-            return Response({
-                'message': 'New CV created successfully',
-                'url': download_url
-            }, status=status.HTTP_201_CREATED)
-            
-        except Exception as e:
-            print("ERROR:", e)
-            traceback.print_exc()
-            return Response({"error": "Internal server error"}, status=500)
 
 class CustomPagination(PageNumberPagination):
     page_size = int(os.getenv('DRF_PAGE_SIZE', 50))
@@ -873,19 +830,20 @@ class CustomPagination(PageNumberPagination):
 class VerifiedTestedUserListView(generics.ListAPIView):
     serializer_class = UserListSerializer
     permission_classes = [IsAdminUser]
-    queryset = CustomUser.objects.filter(
-        is_staff=False,
-        is_superuser=False,
-        is_email_verified=True,
-        motivation_grade__isnull=False,
-        computer_literacy_grade__isnull=False,
-        problem_solving_grade__isnull=False,
+    queryset = CustomUser.objects.annotate(
+        full_name=Concat('first_name', Value(' '), 'last_name')
     )
     filter_backends = [filters.SearchFilter, filters.OrderingFilter, DjangoFilterBackend]
     search_fields = ['first_name', 'last_name', 'email']
-    ordering_fields = ['first_name', 'last_name', 'email', 'date_joined']
+    ordering_fields = ['full_name', 'first_name', 'last_name', 'email', 'date_joined']
     ordering = ['date_joined']
     pagination_class = CustomPagination
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_superuser:
+            queryset = queryset.filter(is_staff=False, is_superuser=False) | queryset.filter(pk=self.request.user.pk)
+        return queryset
 
 class UserDetailView(generics.RetrieveAPIView):
     serializer_class = UserDetailSerializer
@@ -895,16 +853,7 @@ class UserDetailView(generics.RetrieveAPIView):
         pk = self.kwargs.get("pk")
 
         try:
-            user = CustomUser.objects.only(
-                "id",
-                "first_name",
-                "last_name",
-                "email",
-                "date_joined",
-                "motivation_grade",
-                "computer_literacy_grade",
-                "problem_solving_grade"
-            ).get(pk=pk)
+            user = CustomUser.objects.select_related("general_user_info").get(pk=pk)
         except CustomUser.DoesNotExist:
             raise NotFound("User not found.")
 
@@ -916,12 +865,12 @@ class UserDetailView(generics.RetrieveAPIView):
         return user
 
 class LanguagesView(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated, HasPassedTests]
+    permission_classes = [AllowAny]
     queryset = Languages.objects.all()
     serializer_class = LanguageNameSerializer
 
 class CareerMapView(APIView):
-    permission_classes = [IsAuthenticated, HasPassedTests]
+    permission_classes = [AllowAny]
 
     def post(self, request):
         job_title = request.data.get('job_title')
@@ -936,3 +885,10 @@ class CareerMapView(APIView):
         stages = CareerMap.objects.filter(course=course).order_by('stage_number')
         serializer = CareerMapSerializer(stages, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class UserCountView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"count": CustomUser.objects.count()}, status=status.HTTP_200_OK)
