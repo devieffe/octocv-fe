@@ -42,9 +42,9 @@ const About = () => (
           <motion.div variants={fadeUp}>
             <Link
               to="/make"
-              className="inline-flex items-center gap-2 mb-1 text-red-400 hover:text-red-300 font-semibold transition-colors"
+              className="inline-flex items-center gap-[calc(0.5rem-3px)] mb-1 text-red-400 hover:text-red-300 font-semibold transition-colors"
             >
-              Try OctoCV <ArrowRight size={24} strokeWidth={2.5} aria-hidden="true" />
+              <span className="text-[1.25rem] sm:text-[1.5rem]">Try OctoCV</span> <ArrowRight className="w-[24px] h-[24px] sm:w-[28px] sm:h-[28px]" size={24} strokeWidth={2.5} aria-hidden="true" />
             </Link>
           </motion.div>
         </motion.div>

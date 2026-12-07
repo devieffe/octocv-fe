@@ -238,7 +238,7 @@ function AccountPage({ id }) {
   });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6">
       <Link to="/admin" className="dashboard-muted inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-semibold hover:underline">
         <ArrowLeft size={16} aria-hidden="true" /> Back to accounts
       </Link>
@@ -255,7 +255,7 @@ function AccountPage({ id }) {
       ) : (
         <>
           <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h1 className="dashboard-heading min-w-0 break-words text-3xl font-black sm:text-4xl">{user.full_name}</h1>
+            <h1 className="min-w-0 break-words text-3xl font-black tracking-tight">{user.full_name}</h1>
             <span className="dashboard-quiet rounded-full px-3 py-1 text-xs font-semibold">
               {user.is_superuser ? "Superadmin" : user.is_staff ? "Administrator" : "User"}
             </span>

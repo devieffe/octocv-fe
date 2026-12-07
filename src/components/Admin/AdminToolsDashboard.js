@@ -70,9 +70,9 @@ const AdminToolsDashboard = () => {
   ];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
+    <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="dashboard-heading text-3xl sm:text-4xl font-black">Admin tools</h1>
+        <h1 className="text-3xl font-black tracking-tight">Admin tools</h1>
       </div>
 
       <DashboardDialog notice={error ? { type: "error", title: "Couldn’t export students", text: error } : null} onClose={() => setError("")} />

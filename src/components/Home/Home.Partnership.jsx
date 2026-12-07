@@ -38,10 +38,10 @@ const Partnership = () => {
               <a
                 href="https://developers.institute/"
                 target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 text-red-400 hover:text-red-300 font-semibold transition-colors"
+                rel="noodp noreferrer"
+                className="inline-flex items-center gap-[calc(0.5rem-3px)] text-red-400 hover:text-red-300 font-semibold transition-colors"
               >
-                Visit website <ArrowRight size={24} strokeWidth={2.5} aria-hidden="true" />
+                <span className="text-[1.25rem] sm:text-[1.5rem]">Visit website</span> <ArrowRight className="w-[24px] h-[24px] sm:w-[28px] sm:h-[28px]" size={24} strokeWidth={2.5} aria-hidden="true" />
               </a>
             </div>
           </motion.div>

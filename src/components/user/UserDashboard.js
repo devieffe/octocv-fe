@@ -134,14 +134,16 @@ export default function UserDashboard() {
     : "bg-white hover:bg-slate-200 text-slate-800";
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div>
+        <h1 className="break-words text-3xl font-black tracking-tight">
+          Welcome back,{" "}
+          <span>{user?.first_name || user?.email || "there"}</span>
+        </h1>
+      </div>
       <div className="dashboard-card flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 bg-red-500/10 p-6 sm:p-8">
         <div className="min-w-0">
-          <h1 className="dashboard-heading break-words text-3xl sm:text-4xl font-black">
-            Welcome back,{" "}
-            <span>{user?.first_name || user?.email || "there"}</span>
-          </h1>
-          <p className="dashboard-muted mt-3 max-w-xl text-sm leading-relaxed">
+          <p className="dashboard-muted max-w-xl text-sm leading-relaxed">
             {allPassed ? "Build a CV tailored to your next role." : "Complete your assessments to unlock tailored CVs."}
           </p>
         </div>

@@ -109,10 +109,10 @@ export default function AdminDashboard() {
   }`;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
+    <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="dashboard-heading text-3xl sm:text-4xl font-black">Accounts</h1>
+          <h1 className="text-3xl font-black tracking-tight">Accounts</h1>
         </div>
 
         <button

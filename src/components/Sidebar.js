@@ -1,12 +1,14 @@
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   User,
+  LogIn,
   Shield,
   FileText,
-  Briefcase,
+  Laptop,
   Settings,
   LogOut,
   Moon,
@@ -54,7 +56,7 @@ const Sidebar = () => {
     navigate("/", { replace: true });
   };
 
-  const iconClass = "w-5 h-5";
+  const iconClass = "w-7 h-7";
 
   const links = isAuthenticated
     ? [
@@ -62,13 +64,13 @@ const Sidebar = () => {
         ...(isStaff
           ? [{ to: "/admin/tools", icon: <Shield className={iconClass} />, label: "Tools" }]
           : []),
-        { to: "/make", icon: <FileText className={iconClass} />, label: "CV Maker" },
-        { to: "/careerpath", icon: <Briefcase className={iconClass} />, label: "Career Path" },
+        { to: "/make", icon: <FileText className={iconClass} />, label: "CV maker" },
+        { to: "/careerpath", icon: <Laptop className={iconClass} />, label: "Career path" },
         { to: "/settings", icon: <Settings className={iconClass} />, label: "Settings" },
       ]
     : [
-        { to: "/make", icon: <FileText className={iconClass} />, label: "CV Maker Preview" },
-        { to: "/careerpath", icon: <Briefcase className={iconClass} />, label: "Career Paths" },
+        { to: "/make", icon: <FileText className={iconClass} />, label: "CV maker preview" },
+        { to: "/careerpath", icon: <Laptop className={iconClass} />, label: "Career paths" },
       ];
 
   const isActive = (path) =>
@@ -80,7 +82,7 @@ const Sidebar = () => {
 
   const sideBtnInactiveClass = isDark
     ? "text-gray-400 hover:bg-white/10 hover:text-white"
-    : "text-slate-500 hover:bg-slate-900/[0.08] hover:text-slate-900";
+    : "text-black hover:bg-slate-900/[0.08] hover:text-black";
 
   return (
     <>
@@ -108,7 +110,7 @@ const Sidebar = () => {
                   onClick={closeMenu}
                   className={`px-3 py-2.5 rounded-lg text-[0.95rem] font-semibold transition-colors ${
                     active
-                      ? "bg-red-500/10 text-red-500"
+                      ? "bg-red-500 text-white"
                       : isDark
                         ? "text-gray-300 hover:bg-white/5 hover:text-white"
                         : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-900"
@@ -134,7 +136,7 @@ const Sidebar = () => {
                   onClick={closeMenu}
                   className="flex-1 h-10 inline-flex items-center justify-center text-[0.95rem] font-semibold bg-transparent hover:bg-red-500/10 text-red-500 border-2 border-red-500 rounded-lg transition-colors"
                 >
-                  Log in
+                  Sign in
                 </Link>
               )}
               <button
@@ -155,15 +157,14 @@ const Sidebar = () => {
         )}
       </AnimatePresence>
 
+      {createPortal(
       <aside
         id="dashboard-desktop-sidebar"
         aria-label={isStaff ? "Admin dashboard menu" : "User dashboard menu"}
-        className={`hidden nav:flex fixed top-16 left-0 z-30 h-[calc(100vh-4rem)] w-16 flex-col items-center justify-between py-5 ${
-          isDark ? "bg-transparent" : "bg-white"
-        }`}
+        className="dashboard-sidebar hidden nav:flex fixed top-16 left-0 z-30 h-[calc(100vh-4rem)] flex-col items-center justify-between pt-[1.625rem] pb-5"
       >
         <nav aria-label="Dashboard navigation" className="w-full">
-          <div className="flex w-full flex-col items-center gap-3">
+          <div className="flex w-full flex-col items-center gap-[calc(0.75rem+5px)]">
             {links.map(({ to, icon, label }) => {
               const active = isActive(to);
               return (
@@ -173,11 +174,7 @@ const Sidebar = () => {
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={`group relative flex items-center justify-center rounded-xl p-2.5 transition-all duration-200 ${
-                    active
-                      ? isDark
-                        ? "bg-white/10 text-white"
-                        : "bg-slate-900 text-white"
-                      : sideBtnInactiveClass
+                    active ? "bg-red-500 text-white" : sideBtnInactiveClass
                   }`}
                 >
                   {icon}
@@ -202,25 +199,17 @@ const Sidebar = () => {
           ) : (
             <Link
               to="/login"
-              aria-label="Log in"
-              className="group relative flex items-center justify-center rounded-xl border-2 border-red-500 p-2 transition-colors text-red-500 hover:bg-red-500/10"
+              aria-label="Sign in"
+              className="group relative flex items-center justify-center rounded-xl p-2.5 transition-colors text-red-500 hover:bg-red-500/10"
             >
-              <User className={iconClass} />
-              <span className={tooltipClass}>Log in</span>
+              <LogIn className={iconClass} />
+              <span className={tooltipClass}>Sign in</span>
             </Link>
           )}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            aria-pressed={isDark}
-            className={`group relative flex items-center justify-center rounded-xl p-2.5 transition-colors ${sideBtnInactiveClass}`}
-          >
-            {isDark ? <Sun className={iconClass} /> : <Moon className={iconClass} />}
-            <span className={tooltipClass}>{isDark ? "Light mode" : "Dark mode"}</span>
-          </button>
         </div>
-      </aside>
+      </aside>,
+      document.body
+      )}
     </>
   );
 };

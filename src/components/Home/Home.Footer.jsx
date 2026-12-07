@@ -66,7 +66,7 @@ const Footer = () => {
                 <a
                   href="https://www.linkedin.com/school/developers.institute/"
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noodp noreferrer"
                   aria-label="OctoCV on LinkedIn"
                   className={isDark
                     ? "w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-all duration-200 shadow-sm shadow-red-500/5"
@@ -116,7 +116,7 @@ const Footer = () => {
           <a
             href="https://www.linkedin.com/school/developers.institute/"
             target="_blank"
-            rel="noreferrer"
+            rel="noodp noreferrer"
             aria-label="OctoCV on LinkedIn"
             className={`inline-flex items-center justify-center transition-colors ${isDark ? "text-gray-400 hover:text-white" : "text-slate-600 hover:text-slate-900"}`}
           >

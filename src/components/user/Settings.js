@@ -280,8 +280,8 @@ const Settings = () => {
   const saving = Boolean(loadingSection);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
-      <h1 className="dashboard-heading text-3xl sm:text-4xl font-black">Settings</h1>
+    <div className="max-w-6xl mx-auto space-y-6">
+      <h1 className="text-3xl font-black tracking-tight">Settings</h1>
 
       <DashboardDialog notice={feedback} onClose={() => setFeedback(null)} />
 

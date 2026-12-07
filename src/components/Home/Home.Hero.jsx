@@ -1,9 +1,10 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sparkles, FileText, ArrowRight, TrendingUp, Award, User } from "lucide-react";
 import useUserCount from "./useUserCount";
-import myImage from "../../assets/HomePage/man.png";
+import person1 from "../../assets/HomePage/person1.png";
+import person2 from "../../assets/HomePage/person2.png";
 import avatar1 from "../../assets/HomePage/avatar-1.jpg";
 import avatar2 from "../../assets/HomePage/avatar-2.jpg";
 import avatar3 from "../../assets/HomePage/avatar-3.jpg";
@@ -33,7 +34,7 @@ const MotionLink = motion(Link);
 
 const HERO_CARDS = [
   {
-    label: "CV Export",
+    label: "CV download",
     value: "PDF, DOCX",
     icon: FileText,
     iconBgClass: "bg-blue-500/15",
@@ -47,7 +48,7 @@ const HERO_CARDS = [
     iconColorClass: "text-orange-400",
   },
   {
-    label: "Match Rate",
+    label: "Match rate",
     value: "+95%",
     icon: TrendingUp,
     iconBgClass: "bg-green-500/15",
@@ -73,7 +74,29 @@ const CARD_SLOTS = [
   },
 ];
 
-const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass, cards, cardInitialOffsets, mobile = false }) => (
+const revealPortrait = (img) => {
+  if (!img || img.naturalWidth === 0) return Promise.resolve(false);
+  return (img.decode?.() ?? Promise.resolve()).then(() => true).catch(() => true);
+};
+
+const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass, cards, cardInitialOffsets, portrait, mobile = false }) => {
+  const imgRef = useRef(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    setReady(false);
+    const img = imgRef.current;
+    if (!img?.complete) return undefined;
+    let active = true;
+    revealPortrait(img).then((loaded) => {
+      if (active && loaded) setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [portrait]);
+
+  return (
   <motion.div
     initial={mobile ? { opacity: 0, scale: 0.96 } : { opacity: 0, scale: 0.92, x: 32 }}
     animate={{ opacity: 1, scale: 1, x: 0 }}
@@ -82,15 +105,21 @@ const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass
     aria-hidden="true"
   >
     <div className={`relative z-[60] w-full max-w-[min(100%,340px)] sm:max-w-[460px] md:max-w-[500px] lg:max-w-[690px] flex items-center justify-center ${mobile ? "scale-95" : "-translate-x-[20px] translate-y-[20px]"}`}>
-      <div className={`hero-picture-circle relative z-[80] w-full aspect-square rounded-full overflow-hidden flex items-center justify-center ${mobile ? "" : "translate-y-[20px] lg:-translate-y-[10px]"} ${isDark ? "hero-picture-circle--dark" : "hero-picture-circle--light"}`}>
+      <div className={`visual-selection-layer-ignore select-none hero-picture-circle relative z-[80] w-full aspect-square rounded-full overflow-hidden flex items-center justify-center ${mobile ? "" : "translate-y-[20px] lg:-translate-y-[10px]"} ${isDark ? "hero-picture-circle--dark" : "hero-picture-circle--light"}`}>
         <img
-          src={myImage}
+          ref={imgRef}
+          src={portrait}
           alt="Career professional — OctoCV platform user"
           width={440}
           height={440}
-          className="scale-x-[-1] w-full h-full object-cover object-center"
+          className={`w-full h-full object-cover object-center transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}
           loading="eager"
           decoding="async"
+          onLoad={(event) => {
+            revealPortrait(event.currentTarget).then((loaded) => {
+              if (loaded) setReady(true);
+            });
+          }}
         />
       </div>
 
@@ -119,12 +148,18 @@ const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass
       })}
     </div>
   </motion.div>
-);
+  );
+};
 
 const Hero = () => {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const userCount = useUserCount();
+
+  const portrait = useMemo(
+    () => (Math.random() < 0.5 ? person1 : person2),
+    []
+  );
 
   const shuffledCards = useMemo(
     () => [...HERO_CARDS].sort(() => Math.random() - 0.5),
@@ -133,7 +168,7 @@ const Hero = () => {
 
   const cardInitialOffsets = useMemo(
     () => Object.fromEntries(HERO_CARDS.map(({ label }) => {
-      const isMatchRate = label === "Match Rate";
+      const isMatchRate = label === "Match rate";
       const horizontalOffset = isMatchRate
         ? 8 + Math.round(Math.random() * 20)
         : Math.round(Math.random() * 40 - 20);
@@ -205,21 +240,21 @@ const Hero = () => {
               <span className="text-red-500 hero-word-cv inline">CV</span>
             </motion.h1>
 
-            <motion.p variants={fadeUp} className={`w-full text-base sm:text-lg md:text-xl lg:text-lg md:pb-[10px] leading-relaxed lg:max-w-md ${isDark ? "text-gray-400" : "text-slate-600"}`}>
-              Career <strong>paths</strong>, skills <strong>assessments</strong>, and professionally formatted technical <strong>CV</strong>s with <strong>templates</strong>. A practical tool set to enhance your career opportunities.
+            <motion.p variants={fadeUp} className={`w-full sm:text-lg md:text-xl lg:text-lg md:pb-[10px] leading-relaxed lg:max-w-md ${isDark ? "text-gray-400" : "text-slate-600"}`}>
+              Career <strong>paths</strong>, skills <strong>assessments</strong>, and formatted technical <strong>CV</strong>s with <strong>templates</strong>. A practical tool set to enhance your career opportunities.
             </motion.p>
 
-            <HeroVisual isDark={isDark} bubbleCardClass={bubbleCardClass} bubbleLabelClass={bubbleLabelClass} bubbleTextClass={bubbleTextClass} cards={shuffledCards} cardInitialOffsets={cardInitialOffsets} mobile />
+            <HeroVisual isDark={isDark} bubbleCardClass={bubbleCardClass} bubbleLabelClass={bubbleLabelClass} bubbleTextClass={bubbleTextClass} cards={shuffledCards} cardInitialOffsets={cardInitialOffsets} portrait={portrait} mobile />
 
-            <motion.div variants={fadeUp} className="!mt-[65px] lg:!mt-5 flex flex-nowrap justify-center lg:justify-start gap-2 sm:gap-4 pt-0">
+            <motion.div variants={fadeUp} className="!mt-[20px] lg:!mt-5 flex flex-nowrap justify-center lg:justify-start gap-2 sm:gap-4 pt-0">
               <MotionLink
                 to="/signup"
                 variants={fadeUp}
                 initial="hidden"
                 animate="visible"
-                className="hero-cta hero-cta-primary flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-6 lg:px-8 py-3.5 sm:py-4 !text-white font-semibold rounded-xl transition-all duration-200"
+                className="hero-cta hero-cta-primary flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-[calc(0.5rem-6px)] px-1 sm:px-6 lg:px-8 py-2.5 sm:py-4 !text-white font-semibold rounded-xl transition-all duration-200"
               >
-                <span>Start for free</span> <ArrowRight className="hidden sm:block" size={24} aria-hidden="true" />
+                <span className="text-[1.05rem] sm:text-[1.25rem]">Start for free</span> <ArrowRight className="hidden sm:block" size={24} aria-hidden="true" />
               </MotionLink>
               <motion.a
                 href={SECTION_PATHS["how-it-works"]}
@@ -231,15 +266,15 @@ const Hero = () => {
                 variants={fadeUp}
                 initial="hidden"
                 animate="visible"
-                className={`hero-cta hero-cta-secondary flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-6 lg:px-8 py-3.5 sm:py-4 font-semibold rounded-xl transition-opacity duration-200 ${isDark ? "hero-cta-secondary--dark text-white" : "hero-cta-secondary--light text-slate-900"}`}
+                className={`hero-cta hero-cta-secondary flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-6 lg:px-8 py-2.5 sm:py-4 font-semibold rounded-xl transition-opacity duration-200 ${isDark ? "hero-cta-secondary--dark text-white" : "hero-cta-secondary--light text-slate-900"}`}
               >
-                <span className="sm:hidden">How it works</span>
-                <span className="hidden sm:inline">See how it works</span>
+                <span className="text-[1.05rem] sm:hidden">How it works</span>
+                <span className="hidden sm:inline sm:text-[1.25rem]">See how it works</span>
               </motion.a>
             </motion.div>
 
             <motion.div variants={fadeUp} className="flex items-center justify-center lg:justify-start gap-3 pt-1">
-              <div className="flex -space-x-4" aria-hidden="true">
+              <div className="visual-selection-layer-ignore select-none flex -space-x-4" aria-hidden="true">
                 {avatarSlots.map((src, idx) =>
                   src ? (
                     <img
@@ -270,7 +305,7 @@ const Hero = () => {
             </motion.div>
           </motion.div>
 
-          <HeroVisual isDark={isDark} bubbleCardClass={bubbleCardClass} bubbleLabelClass={bubbleLabelClass} bubbleTextClass={bubbleTextClass} cards={shuffledCards} cardInitialOffsets={cardInitialOffsets} />
+          <HeroVisual isDark={isDark} bubbleCardClass={bubbleCardClass} bubbleLabelClass={bubbleLabelClass} bubbleTextClass={bubbleTextClass} cards={shuffledCards} cardInitialOffsets={cardInitialOffsets} portrait={portrait} />
         </div>
       </div>
     </section>

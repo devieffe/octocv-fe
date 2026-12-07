@@ -1,23 +1,26 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Sun, Moon, Menu, X } from "lucide-react";
 import { useSelector } from "react-redux";
 import { useTheme } from "../../context/ThemeContext";
 import { selectDashboardPath, selectIsAuthenticated } from "../../slices/authSlice";
-import { SECTION_PATHS, SECTION_IDS_BY_PATH, sectionPathForId } from "./sectionPaths";
+import { SECTION_PATHS, SECTION_IDS_BY_PATH, sectionIdFromLocation, sectionPathForId } from "./sectionPaths";
 
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPresent, setMenuPresent] = useState(false);
+  const menuOpenRef = useRef(false);
   const [activeSection, setActiveSection] = useState(SECTION_PATHS.hero);
   const [homeVisible, setHomeVisible] = useState(false);
+  const [signInHot, setSignInHot] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const dashboardPath = useSelector(selectDashboardPath);
   const location = useLocation();
   const navigate = useNavigate();
-  const pendingSectionRef = useRef(SECTION_IDS_BY_PATH[location.pathname] || null);
+  const pendingSectionRef = useRef(sectionIdFromLocation(location.pathname, location.hash));
   const scrollSpyNavigation = useRef(false);
   const bgState = { backgroundLocation: location };
 
@@ -32,7 +35,7 @@ const Navbar = () => {
 
   useEffect(() => {
     const onResize = () => {
-      if (window.innerWidth >= 980) setMenuOpen(false);
+      if (window.innerWidth >= 980) closeMenu();
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -42,10 +45,31 @@ const Navbar = () => {
     const sections = Array.from(document.querySelectorAll("main section"));
 
     const updateActiveSection = () => {
-      const focusedSection = sections.find((section) => {
+      const cta = document.getElementById("cta");
+      if (cta) {
+        const hot = cta.getBoundingClientRect().top < window.innerHeight;
+        setSignInHot((current) => (current === hot ? current : hot));
+      }
+
+      const headerHeight = document.querySelector("[role='banner']")?.getBoundingClientRect().height ?? 0;
+      const pendingId = pendingSectionRef.current;
+      if (pendingId) {
+        const pending = document.getElementById(pendingId);
+        const pendingTop = pending?.getBoundingClientRect().top ?? headerHeight + 100;
+        const pendingAligned = pendingId === "hero"
+          ? pendingTop >= -2 && pendingTop <= headerHeight + 2
+          : Math.abs(pendingTop - headerHeight) <= 8;
+        if (!pendingAligned) {
+          setHomeVisible(window.scrollY > 80);
+          return;
+        }
+        pendingSectionRef.current = null;
+      }
+
+      const focusedSection = sections.reduce((current, section) => {
         const bounds = section.getBoundingClientRect();
-        return bounds.top <= 0 && bounds.bottom > 0;
-      });
+        return bounds.top <= headerHeight + 1 && bounds.bottom > headerHeight ? section : current;
+      }, null);
 
       if (!focusedSection) {
         setHomeVisible(window.scrollY > 80);
@@ -86,24 +110,56 @@ const Navbar = () => {
     };
   }, [navigate]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
     if (scrollSpyNavigation.current) {
       scrollSpyNavigation.current = false;
-      return;
+      return undefined;
     }
-    const sectionId = SECTION_IDS_BY_PATH[location.pathname];
-    if (!sectionId) return;
+    const sectionId = sectionIdFromLocation(location.pathname, location.hash);
+    if (!sectionId) return undefined;
     pendingSectionRef.current = sectionId;
 
-    const frame = window.requestAnimationFrame(() => {
+    let observer;
+    let settled = false;
+    const stop = () => {
+      settled = true;
+      observer?.disconnect();
+      window.removeEventListener("load", align);
+    };
+    const jumpTo = (top) => {
+      const root = document.documentElement;
+      const previous = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      window.scrollTo({ top, left: 0, behavior: "instant" });
+      root.style.scrollBehavior = previous;
+    };
+    const align = () => {
+      const headerHeight = document.querySelector("[role='banner']")?.getBoundingClientRect().height ?? 0;
+      if (sectionId === "hero") {
+        if (window.scrollY <= 1) stop();
+        else jumpTo(0);
+        return;
+      }
       const section = document.getElementById(sectionId);
       if (!section) return;
-      const bounds = section.getBoundingClientRect();
-      if (bounds.top <= 0 && bounds.bottom > 0) return;
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [location.pathname]);
+      const delta = section.getBoundingClientRect().top - headerHeight;
+      if (Math.abs(delta) <= 8) {
+        stop();
+        return;
+      }
+      jumpTo(window.scrollY + delta);
+    };
+
+    align();
+    if (!settled) {
+      const root = document.querySelector("main");
+      observer = root ? new ResizeObserver(align) : null;
+      observer?.observe(root);
+      window.addEventListener("load", align);
+    }
+    return () => stop();
+  }, [location.pathname, location.hash]);
 
   const navLinks = [
     { label: "Features", href: SECTION_PATHS.features },
@@ -122,9 +178,19 @@ const Navbar = () => {
 
   const visibleNavLinks = navLinks;
 
+  const openMenu = () => {
+    menuOpenRef.current = true;
+    setMenuOpen(true);
+    setMenuPresent(true);
+  };
+  const closeMenu = () => {
+    menuOpenRef.current = false;
+    setMenuOpen(false);
+  };
+
   const isDark = theme === "dark";
   const navLinkClass = isDark ? "text-gray-400 hover:text-white" : "text-slate-500 hover:text-slate-950";
-  const activeNavLinkClass = isDark ? "text-white" : "text-slate-950";
+  const activeNavLinkClass = "text-red-500";
   const headerBgClass = isDark ? "bg-slate-950" : "bg-white";
   const headerShadowClass = scrolled ? (isDark ? "shadow-lg" : "shadow-md") : "";
 
@@ -163,18 +229,18 @@ const Navbar = () => {
               className={`grid transition-[grid-template-columns,opacity] duration-300 ease-in-out ${homeVisible ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0 pointer-events-none"}`}
               aria-hidden={!homeVisible}
             >
-              <div className="overflow-hidden min-w-0">
+              <div className="overflow-hidden min-w-0 flex items-center">
                 <a
                   href={SECTION_PATHS.hero}
                   tabIndex={homeVisible ? 0 : -1}
                   onClick={(event) => navigateToSection(event, SECTION_PATHS.hero)}
-                  className={`section-nav-link mr-8 inline-flex items-center whitespace-nowrap text-[0.95rem] font-semibold transition-colors ${navLinkClass}`}
+                  className={`section-nav-link mr-[1.5rem] flex items-center whitespace-nowrap text-[0.95rem] font-semibold transition-colors ${navLinkClass}`}
                 >
                   Home
                 </a>
               </div>
             </div>
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-[1.5rem]">
               {visibleNavLinks.map(({ label, href }) => (
                 <a
                   key={label}
@@ -194,7 +260,7 @@ const Navbar = () => {
             <Link
               to={isAuthenticated ? dashboardPath : "/login"}
               state={isAuthenticated ? undefined : bgState}
-              className="w-28 h-9 inline-flex items-center justify-center text-[0.95rem] font-semibold bg-transparent hover:bg-red-500/10 text-red-500 border-2 border-red-500 rounded-xl transition-colors"
+              className={`w-28 h-9 inline-flex items-center justify-center text-[0.95rem] font-semibold hover:bg-red-500/10 text-red-500 border-2 border-red-500 rounded-xl transition-colors ${signInHot ? "bg-red-500/10" : "bg-transparent"}`}
             >
               {isAuthenticated ? "Dashboard" : "Sign in"}
             </Link>
@@ -219,17 +285,17 @@ const Navbar = () => {
           </div>
 
           <div className="nav:hidden flex items-center gap-2 col-start-3 justify-self-end">
-            <div className={`relative ${menuOpen ? (isDark ? "[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.35))]" : "[filter:drop-shadow(0_8px_16px_rgba(15,23,42,0.12))]") : ""}`}>
+            <div className="relative">
               <button
                 type="button"
-                aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-                aria-expanded={menuOpen}
+                aria-label={menuPresent ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={menuPresent}
                 aria-controls="mobile-nav"
-                onClick={() => setMenuOpen(!menuOpen)}
-                className={`w-10 h-10 flex items-center justify-center transition-colors relative z-10 outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] ${
-                  menuOpen
+                onClick={() => (menuOpenRef.current ? closeMenu() : openMenu())}
+                className={`visual-selection-layer-ignore select-none w-10 h-10 flex items-center justify-center transition-colors relative z-10 outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] ${
+                  menuPresent
                     ? `rounded-t-xl rounded-b-none border border-b-transparent shadow-none ${
-                        isDark ? "bg-slate-900 border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
+                        isDark ? "mobile-nav-toggle-open--dark bg-slate-900 border-white/10 text-white" : "mobile-nav-toggle-open--light bg-white border-slate-200 text-slate-900"
                       }`
                     : `rounded-xl ${
                         isDark
@@ -239,76 +305,112 @@ const Navbar = () => {
                 }`}
               >
                 <span className="transition-transform duration-150 flex items-center justify-center">
-                  {menuOpen ? (
+                  {menuPresent ? (
                     <X size={22} strokeWidth={2.75} aria-hidden="true" />
                   ) : (
                     <Menu size={22} strokeWidth={2.75} aria-hidden="true" />
                   )}
                 </span>
               </button>
+              {menuPresent && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute bottom-0 left-[-1px] z-20 h-3 w-px ${isDark ? "bg-slate-900" : "bg-white"}`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute bottom-0 left-0 z-20 h-3 w-3 translate-x-[calc(-100%+1px)] ${isDark ? "mobile-nav-join mobile-nav-join--dark" : "mobile-nav-join mobile-nav-join--light"}`}
+                  />
+                </>
+              )}
 
-              <AnimatePresence>
-                {menuOpen && (
+              <AnimatePresence onExitComplete={() => { if (!menuOpenRef.current) setMenuPresent(false); }}>
+                {menuOpen && (() => {
+                  const menuLinks = [{ label: "Home", href: SECTION_PATHS.hero }, ...visibleNavLinks];
+                  const [firstMenuLink, ...restMenuLinks] = menuLinks;
+                  const menuLinkClass = (href) => `px-3 py-2.5 rounded-lg text-[0.95rem] font-semibold transition-colors ${
+                    activeSection === href
+                      ? "bg-red-500/10 text-red-500"
+                      : isDark
+                        ? "text-gray-300 hover:bg-white/5 hover:text-white"
+                        : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-900"
+                  }`;
+                  return (
                   <motion.nav
+                    key="mobile-nav"
                     id="mobile-nav"
                     aria-label="Mobile navigation"
-                    initial={{ opacity: 0, clipPath: "inset(0 0 100% 0 round 1rem 0 1rem 1rem)" }}
-                    animate={{ opacity: 1, clipPath: "inset(0 0 0% 0 round 1rem 0 1rem 1rem)" }}
-                    exit={{ opacity: 0, clipPath: "inset(0 0 100% 0 round 1rem 0 1rem 1rem)" }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                    className={`absolute right-0 top-full -mt-px w-56 rounded-2xl rounded-tr-none border p-2 flex flex-col gap-1 [background-clip:border-box] ${
+                    initial={{ opacity: 1 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0, transition: { delay: 0.22, duration: 0 } }}
+                    className={`absolute right-0 top-full -mt-px w-56 overflow-hidden rounded-xl rounded-tr-none border p-2 flex flex-col [background-clip:border-box] ${
                       isDark ? "bg-slate-900 border-white/10" : "bg-white border-slate-200"
                     }`}
                   >
-                    {[{ label: "Home", href: SECTION_PATHS.hero }, ...visibleNavLinks].map(({ label, href }) => (
-                      <a
-                        key={label}
-                        href={href}
-                        onClick={(event) => {
-                          navigateToSection(event, href);
-                          setMenuOpen(false);
-                        }}
-                        className={`px-3 py-2.5 rounded-lg text-[0.95rem] font-semibold transition-colors ${
-                          activeSection === href
-                            ? "bg-red-500/10 text-red-500"
-                            : isDark
-                              ? "text-gray-300 hover:bg-white/5 hover:text-white"
-                              : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-900"
-                        }`}
-                      >
-                        {label}
-                      </a>
-                    ))}
-
-                    <div className="flex items-center gap-2 mt-2">
-                      <Link
-                        to={isAuthenticated ? dashboardPath : "/login"}
-                        state={isAuthenticated ? undefined : bgState}
-                        onClick={() => setMenuOpen(false)}
-                        className="flex-1 h-10 inline-flex items-center justify-center text-[0.95rem] font-semibold bg-transparent hover:bg-red-500/10 text-red-500 border-2 border-red-500 rounded-lg transition-colors"
-                      >
-                        {isAuthenticated ? "Dashboard" : "Sign in"}
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={toggleTheme}
-                        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                        aria-pressed={theme === "light"}
-                        className={`w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-lg transition-colors ${
-                          isDark
-                            ? "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"
-                            : "bg-slate-900/[0.04] hover:bg-slate-900/[0.08] text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {theme === "dark" ? (
-                          <Sun size={18} strokeWidth={2.5} aria-hidden="true" />
-                        ) : (
-                          <Moon size={18} strokeWidth={2.5} aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
+                    <a
+                      href={firstMenuLink.href}
+                      onClick={(event) => {
+                        navigateToSection(event, firstMenuLink.href);
+                        closeMenu();
+                      }}
+                      className={menuLinkClass(firstMenuLink.href)}
+                    >
+                      {firstMenuLink.label}
+                    </a>
+                    <motion.div
+                      initial={{ height: 0 }}
+                      animate={{ height: "auto" }}
+                      exit={{ height: 0, transition: { duration: 0.22, ease: "easeIn" } }}
+                      transition={{ duration: 0.28, ease: "easeOut" }}
+                      className="overflow-hidden"
+                    >
+                      <div className="flex flex-col gap-1 pt-1">
+                        {restMenuLinks.map(({ label, href }) => (
+                          <a
+                            key={label}
+                            href={href}
+                            onClick={(event) => {
+                              navigateToSection(event, href);
+                              closeMenu();
+                            }}
+                            className={menuLinkClass(href)}
+                          >
+                            {label}
+                          </a>
+                        ))}
+                        <div className="flex items-center gap-2 mt-2">
+                          <Link
+                            to={isAuthenticated ? dashboardPath : "/login"}
+                            state={isAuthenticated ? undefined : bgState}
+                            onClick={() => setMenuOpen(false)}
+                            className={`flex-1 h-10 inline-flex items-center justify-center text-[0.95rem] font-semibold hover:bg-red-500/10 text-red-500 border-2 border-red-500 rounded-lg transition-colors ${signInHot ? "bg-red-500/10" : "bg-transparent"}`}
+                          >
+                            {isAuthenticated ? "Dashboard" : "Sign in"}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={toggleTheme}
+                            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                            aria-pressed={theme === "light"}
+                            className={`w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-lg transition-colors ${
+                              isDark
+                                ? "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"
+                                : "bg-slate-900/[0.04] hover:bg-slate-900/[0.08] text-slate-600 hover:text-slate-900"
+                            }`}
+                          >
+                            {theme === "dark" ? (
+                              <Sun size={18} strokeWidth={2.5} aria-hidden="true" />
+                            ) : (
+                              <Moon size={18} strokeWidth={2.5} aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
                   </motion.nav>
-                )}
+                  );
+                })()}
               </AnimatePresence>
             </div>
           </div>

@@ -6,7 +6,7 @@ const BlankPage = () => {
   const isDark = theme === "dark";
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-6xl mx-auto space-y-6">
       <div
         className={`rounded-2xl p-8 ${
           isDark ? "bg-slate-950" : "bg-slate-100"

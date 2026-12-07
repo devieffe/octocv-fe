@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import { Link, useLocation, useOutlet } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Menu, X } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import Sidebar from "./Sidebar";
 import demoRobotAvatar from "../assets/HomePage/avatar-8.jpg";
 import axiosInstance from "../api/axiosInstance";
@@ -17,18 +17,10 @@ const DashboardLayout = () => {
   const dispatch = useDispatch();
   const outlet = useOutlet();
   const location = useLocation();
-  const [scrolled, setScrolled] = useState(false);
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const isDashboardMenuOpen = useSelector((state) => state.dashboardMenu.isOpen);
-  const { theme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     dispatch(closeDashboardMenu());
@@ -67,7 +59,7 @@ const DashboardLayout = () => {
   const initials = (user?.first_name || user?.email || "U").charAt(0).toUpperCase();
 
   const headerBgClass = isDark ? "bg-slate-900" : "bg-white";
-  const headerShadowClass = scrolled ? (isDark ? "shadow-lg" : "shadow-md") : "";
+  const headerShadowClass = isDark ? "shadow-lg" : "shadow-md";
 
   return (
     <div
@@ -82,8 +74,8 @@ const DashboardLayout = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between h-16">
           <div className="flex items-center">
             <Link
-              to="/"
-              aria-label="OctoCV — home"
+              to="/make"
+              aria-label="OctoCV — CV maker"
               className={`text-[1.65rem] font-black tracking-tight ${
                 isDark ? "text-white" : "text-slate-900"
               }`}
@@ -131,6 +123,25 @@ const DashboardLayout = () => {
 
             <button
               type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-pressed={!isDark}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className={`hidden nav:flex w-9 h-9 rounded-xl items-center justify-center transition-colors ${
+                isDark
+                  ? "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"
+                  : "bg-slate-900/[0.04] hover:bg-slate-900/[0.08] text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {isDark ? (
+                <Sun size={18} strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <Moon size={18} strokeWidth={2.5} aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => dispatch(toggleDashboardMenu())}
               aria-label={isDashboardMenuOpen ? "Close dashboard menu" : "Open dashboard menu"}
               aria-controls="dashboard-sidebar"
@@ -161,7 +172,7 @@ const DashboardLayout = () => {
 
       {/* Sidebar + Content */}
       <div className="flex pt-16 flex-1">
-        <main className="flex-1 ml-0 nav:ml-16 min-w-0 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8">
+        <main className="dashboard-main flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-[180px]">
           {outlet}
         </main>
       </div>

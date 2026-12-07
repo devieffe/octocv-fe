@@ -4,12 +4,11 @@ import { useDispatch, useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Compass,
-  ChevronDown,
   Upload,
   Download,
   CheckCircle2,
-  ImagePlus,
   FileText,
+  ImagePlus,
   Sparkles,
   X,
 } from "lucide-react";
@@ -25,23 +24,23 @@ import DashboardDialog from "./DashboardDialog";
 
 const steps = [
   {
-    title: "Choose Career Path",
-    description: "Select the role you are preparing your resume for.",
+    title: "Choose career path",
+    description: "Pick the role for this resume.",
     icon: Compass,
   },
   {
-    title: "Upload Your CV",
-    description: "Upload your existing resume in PDF, DOC, or DOCX format (up to 5 MB).",
+    title: "Upload your CV",
+    description: "Add a PDF, DOC, or DOCX file.",
     icon: Upload,
   },
   {
     title: "Local CV review",
-    description: "OctoCV reads your document locally and points out sections you may want to strengthen.",
+    description: "See sections you can strengthen.",
     icon: CheckCircle2,
   },
   {
-    title: "Download & Apply",
-    description: "Download a formatted DOCX or PDF using details found in your resume.",
+    title: "Download and apply",
+    description: "Download a formatted DOCX or PDF.",
     icon: Download,
   },
 ];
@@ -87,7 +86,7 @@ const MakeCv = () => {
   const [downloadUrl, setDownloadUrl] = useState("");
   const [previewResult, setPreviewResult] = useState(null);
   const [generationResult, setGenerationResult] = useState(null);
-  const [outputFormat, setOutputFormat] = useState("docx");
+  const [outputFormat, setOutputFormat] = useState("pdf");
   const [isLoading, setIsLoading] = useState(false);
   const [file, setFile] = useState(null);
   const [photo, setPhoto] = useState(null);
@@ -171,8 +170,7 @@ const MakeCv = () => {
     };
   }, [dispatch, isAuthenticated]);
 
-  const handleCareerPathChange = (e) => {
-    const value = e.target.value;
+  const handleCareerPathChange = (value) => {
     setSelectedCareerPath(value);
     dispatch(setCareerPath(value));
     localStorage.setItem("selectedCareerPath", value);
@@ -305,17 +303,23 @@ const MakeCv = () => {
     ? "bg-slate-950 rounded-2xl"
     : "bg-slate-100 rounded-2xl";
   const mutedText = isDark ? "text-gray-400" : "text-slate-600";
-  const labelClass = `block text-xs font-semibold uppercase tracking-wider mb-1.5 ${
+  const labelClass = `block text-xs font-semibold mb-1.5 ${
     isDark ? "text-gray-400" : "text-slate-500"
   }`;
-  const selectClass = `w-full appearance-none rounded-xl border px-4 pr-12 py-3 text-sm transition-colors focus:outline-none ${
-    isDark
-      ? "bg-slate-950 border-white/10 text-white focus:border-white/30"
-      : "bg-slate-50 border-slate-200 text-slate-900 focus:border-slate-400"
+  const choiceClass = (active) =>
+    `cv-choice rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+      active
+        ? "bg-red-500 text-white"
+        : isDark
+          ? "bg-transparent text-gray-200 hover:bg-white/10"
+          : "bg-white text-slate-800 hover:bg-slate-50"
+    }`;
+  const uploadButtonClass = `cv-choice inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+    isDark ? "bg-white/10 text-gray-200" : "bg-slate-200 text-slate-800"
   }`;
 
   return (
-    <div className="max-w-4xl mx-auto -mt-0.5 space-y-6 sm:-mt-2.5">
+    <div className="max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-3xl font-black tracking-tight">CV Maker</h1>
       </div>
@@ -338,20 +342,20 @@ const MakeCv = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-12 items-start">
         <div className="order-2 lg:order-2">
-          <div className={`p-6 sm:p-8 ${cardClass}`}>
-            <h2 className="text-xl font-bold mb-5">How It Works</h2>
+          <div className="dashboard-side-panel p-6 sm:p-8 rounded-2xl">
+            <h2 className="text-xl font-bold mb-5">How it works</h2>
             <ol className="space-y-5">
               {steps.map(({ title, description, icon: StepIcon }, index) => (
-                <li key={title} className="flex items-start gap-4">
+                <li key={title} className="flex flex-col items-stretch gap-3">
                   <div className="step-icon-pattern w-11 h-11 shrink-0 rounded-xl flex items-center justify-center">
                     <StepIcon
                       className={`w-5 h-5 ${isDark ? "text-white" : "text-slate-900"}`}
                       strokeWidth={2.2}
                     />
                   </div>
-                  <div className="min-w-0 pt-0.5">
+                  <div className="w-full min-w-0">
                     <h3 className="text-base font-bold mb-1">
                       {index + 1}. {title}
                     </h3>
@@ -365,10 +369,10 @@ const MakeCv = () => {
 
       {/* CV Upload Form Card */}
         <div className="order-1 lg:order-1">
-          <section className={`p-6 sm:p-8 ${cardClass}`}>
-          <h2 className="text-xl font-bold mb-5">Create Your Tailored CV</h2>
+          <section>
+          <h2 className="text-xl font-bold mb-4">Create your tailored CV</h2>
 
-        <form className="space-y-5" onSubmit={handleUpload}>
+        <form className="flex flex-col gap-12" onSubmit={handleUpload}>
           <fieldset className="space-y-2">
             <legend className={labelClass}>CV engine</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -385,7 +389,7 @@ const MakeCv = () => {
                   </span>
                 </span>
                 <span className={`mt-2 block text-sm leading-relaxed ${mutedText}`}>
-                  Local CV reading and formatting. No AI service calls; DOCX and PDF are supported.
+                  Reads and formats your CV on this device.
                 </span>
               </div>
 
@@ -394,7 +398,7 @@ const MakeCv = () => {
                 disabled
                 aria-disabled="true"
                 title="Luna AI CV generation is inactive for now"
-                className={`cursor-not-allowed rounded-xl p-4 text-left opacity-70 ${
+                className={`flex h-full cursor-not-allowed flex-col items-stretch justify-start rounded-xl p-4 text-left opacity-70 ${
                   isDark ? "bg-white/[0.04]" : "bg-slate-50"
                 }`}
               >
@@ -406,83 +410,52 @@ const MakeCv = () => {
                   </span>
                 </span>
                 <span className={`mt-2 block text-sm leading-relaxed ${mutedText}`}>
-                  Planned: create a tailored draft from saved account details and the selected career path and template.
+                  Drafts a CV from your saved details.
                 </span>
               </button>
             </div>
-            <p className={`text-xs ${mutedText}`}>
-              {isAuthenticated
-                ? accountCvData
+            {isAuthenticated && (
+              <p className={`text-xs ${mutedText}`}>
+                {accountCvData
                   ? `Saved account data available: ${accountCvData.available_sections?.length || 0} of 7 sections. Luna AI is inactive, so no profile data is sent to an AI service.`
-                  : "Luna AI is inactive for now. No profile data is sent to an AI service."
-                : "Sign in to use saved account details with Luna AI when it becomes available. No AI service calls are made now."}
-            </p>
+                  : "Luna AI is inactive for now. No profile data is sent to an AI service."}
+              </p>
+            )}
           </fieldset>
 
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label htmlFor="careerPath" className={labelClass}>
-                Career Path
-              </label>
-              <div className="relative">
-                <select
-                  id="careerPath"
-                  value={selectedCareerPath}
-                  onChange={handleCareerPathChange}
-                  required
-                  className={selectClass}
+          <fieldset className="space-y-2">
+            <legend className={labelClass}>Career path</legend>
+            <div role="group" aria-label="Career path" className="flex flex-wrap gap-2">
+              {careerPaths.map(({ job_title }) => (
+                <button
+                  key={job_title}
+                  type="button"
+                  aria-pressed={selectedCareerPath === job_title}
+                  onClick={() => handleCareerPathChange(job_title)}
+                  className={choiceClass(selectedCareerPath === job_title)}
                 >
-                  <option value="" disabled>
-                    Select a Career Path
-                  </option>
-                  {careerPaths.map(({ job_title }) => (
-                    <option key={job_title} value={job_title}>
-                      {job_title}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className={`w-5 h-5 pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 ${
-                    isDark ? "text-gray-300" : "text-slate-700"
-                  }`}
-                  strokeWidth={2.5}
-                />
-              </div>
+                  {job_title}
+                </button>
+              ))}
             </div>
+          </fieldset>
 
-            <div>
-              <label htmlFor="language" className={labelClass}>
-                CV Language
-              </label>
-              <div className="relative">
-                <select
-                  id="language"
-                  value={selectedLanguage}
-                  onChange={(e) => setSelectedLanguage(e.target.value)}
-                  required
-                  className={selectClass}
+          <fieldset className="space-y-2">
+            <legend className={labelClass}>CV language</legend>
+            <div role="group" aria-label="CV language" className="flex flex-wrap gap-2">
+              {languages.map((lang) => (
+                <button
+                  key={lang.language}
+                  type="button"
+                  aria-pressed={selectedLanguage === lang.language}
+                  onClick={() => setSelectedLanguage(lang.language)}
+                  className={choiceClass(selectedLanguage === lang.language)}
                 >
-                  <option value="" disabled>
-                    Select a Language
-                  </option>
-                  {languages.map((lang) => (
-                    <option key={lang.language} value={lang.language}>
-                      {lang.language_self_name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className={`w-5 h-5 pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 ${
-                    isDark ? "text-gray-300" : "text-slate-700"
-                  }`}
-                  strokeWidth={2.5}
-                />
-              </div>
-              <p className={`mt-1.5 text-xs ${mutedText}`}>
-                Your resume content stays in its original language; this changes section headings only.
-              </p>
+                  {lang.language_self_name}
+                </button>
+              ))}
             </div>
-          </div>
+          </fieldset>
 
           <fieldset className="space-y-2">
             <legend className={labelClass}>Template</legend>
@@ -498,13 +471,7 @@ const MakeCv = () => {
                       setSelectedTemplateId(template.id);
                       localStorage.setItem("cvTemplateId", template.id);
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 ${
-                      isSelected
-                        ? "bg-red-500 text-white"
-                        : isDark
-                          ? "bg-white/10 text-gray-200 hover:bg-white/15"
-                          : "bg-white text-slate-800 hover:bg-slate-50"
-                    }`}
+                    className={choiceClass(isSelected)}
                   >
                     {templateLabel(template)}
                   </button>
@@ -513,123 +480,75 @@ const MakeCv = () => {
             </div>
           </fieldset>
 
-          <div>
-            <label htmlFor="outputFormat" className={labelClass}>
-              Download format
-            </label>
-            <div className="relative">
-              <select
-                id="outputFormat"
-                value={outputFormat}
-                onChange={(event) => setOutputFormat(event.target.value)}
-                className={selectClass}
-              >
-                <option value="docx">Word document (DOCX)</option>
-                <option value="pdf">PDF document</option>
-              </select>
-              <ChevronDown
-                className={`w-5 h-5 pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 ${
-                  isDark ? "text-gray-300" : "text-slate-700"
-                }`}
-                strokeWidth={2.5}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+            <div>
+              <label htmlFor="cvUpload" className={labelClass}>
+                Your CV (PDF, DOC, DOCX only)
+              </label>
+              <label htmlFor="cvUpload" className={uploadButtonClass}>
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                Upload
+              </label>
+              {file && <p className={`mt-2 truncate text-sm ${mutedText}`}>{file.name}</p>}
+              <input
+                type="file"
+                id="cvUpload"
+                accept=".pdf,.doc,.docx"
+                onChange={handleFileChange}
+                className="sr-only"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cvPhotoUpload" className={labelClass}>
+                Your photo (optional)
+              </label>
+              <div className="flex items-center gap-2">
+                <label htmlFor="cvPhotoUpload" className={uploadButtonClass}>
+                  <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                  Upload
+                </label>
+                {photo && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    aria-label="Remove CV photo"
+                    className={`inline-flex items-center text-sm font-semibold ${mutedText}`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              {photo && <p className={`mt-2 truncate text-sm ${mutedText}`}>{photo.name}</p>}
+              <input
+                type="file"
+                id="cvPhotoUpload"
+                accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                onChange={handlePhotoChange}
+                className="sr-only"
               />
             </div>
           </div>
 
-          <div>
-            <label htmlFor="cvUpload" className={labelClass}>
-              Upload CV
-            </label>
-            <label
-              htmlFor="cvUpload"
-              className={`mt-1 flex items-center justify-between gap-4 rounded-xl border border-dashed px-4 py-3.5 cursor-pointer transition ${
-                isDark
-                  ? "bg-red-500/[0.06] border-red-500/35 hover:border-red-500/60"
-                  : "bg-red-50/70 border-red-300 hover:border-red-400"
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Upload className={`w-5 h-5 shrink-0 ${isDark ? "text-red-400" : "text-red-500"}`} />
-                <span className={`text-sm truncate ${file ? "" : mutedText}`}>
-                  {file ? file.name : "Choose a PDF, DOC, or DOCX file..."}
-                </span>
-              </div>
-              <span className="text-sm font-semibold px-4 py-2 rounded-lg shrink-0 bg-red-500 text-[#ffffff]">
-                Browse
-              </span>
-            </label>
-            <input
-              type="file"
-              id="cvUpload"
-              accept=".pdf,.doc,.docx"
-              onChange={handleFileChange}
-              className="sr-only"
-            />
-          </div>
-
-          {/* Optional CV Photo */}
-          <div>
-            <label htmlFor="cvPhotoUpload" className={labelClass}>
-              CV Photo (Optional)
-            </label>
-            <div
-              className={`mt-1 flex items-center justify-between gap-4 rounded-xl border border-dashed px-4 py-3.5 transition ${
-                isDark
-                  ? "bg-white/[0.02] border-white/15 hover:border-white/30"
-                  : "bg-slate-50 border-slate-300 hover:border-slate-400"
-              }`}
-            >
-              <label
-                htmlFor="cvPhotoUpload"
-                className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
-              >
-                {photoPreview ? (
-                  <img
-                    src={photoPreview}
-                    alt="Selected CV headshot"
-                    className="w-8 h-8 rounded-lg object-cover shrink-0"
-                  />
-                ) : (
-                  <ImagePlus className={`w-5 h-5 shrink-0 ${mutedText}`} />
-                )}
-                <span className={`text-sm truncate ${photo ? "" : mutedText}`}>
-                  {photo ? photo.name : "Add a photo (PNG or JPG)"}
-                </span>
-              </label>
-
-              {photo ? (
+          <fieldset className="space-y-2">
+            <legend className={labelClass}>Download format</legend>
+            <div role="group" aria-label="Download format" className="flex flex-wrap gap-2">
+              {[
+                ["pdf", "PDF"],
+                ["docx", "Word (DOCX)"],
+              ].map(([value, label]) => (
                 <button
+                  key={value}
                   type="button"
-                  onClick={handleRemovePhoto}
-                  aria-label="Remove CV photo"
-                  className={`inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg transition shrink-0 ${
-                    isDark
-                      ? "bg-white/10 text-gray-200 hover:bg-white/15"
-                      : "bg-slate-200 text-slate-800 hover:bg-slate-300"
-                  }`}
+                  aria-pressed={outputFormat === value}
+                  onClick={() => setOutputFormat(value)}
+                  className={choiceClass(outputFormat === value)}
                 >
-                  <X className="w-4 h-4" />
-                  Remove
+                  {label}
                 </button>
-              ) : (
-                <label
-                  htmlFor="cvPhotoUpload"
-                  className={`cursor-pointer text-sm font-semibold px-4 py-2 rounded-lg shrink-0 ${
-                    isDark ? "bg-white/10 text-[#ffffff]" : "bg-[#0f172a] text-[#ffffff]"
-                  }`}
-                >
-                  Upload
-                </label>
-              )}
+              ))}
             </div>
-            <input
-              type="file"
-              id="cvPhotoUpload"
-              accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-              onChange={handlePhotoChange}
-              className="sr-only"
-            />
-          </div>
+          </fieldset>
 
           <DashboardDialog notice={error ? { type: "error", title: "CV maker", text: error } : null} onClose={() => setError("")} />
 
@@ -659,26 +578,26 @@ const MakeCv = () => {
                     ["GitHub", previewResult.has_github ? "Yes" : "No"],
                   ].map(([label, value]) => (
                     <div key={label} className={`rounded-xl px-3 py-2.5 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
-                      <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>{label}</p>
+                      <p className={`text-[11px] font-semibold ${mutedText}`}>{label}</p>
                       <p className="mt-1 text-sm font-bold">{value}</p>
                     </div>
                   ))}
                 </div>
                 {previewResult.sections_found?.length > 0 && (
                   <div className={`rounded-xl px-3 py-2.5 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
-                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>Sections</p>
+                    <p className={`text-[11px] font-semibold ${mutedText}`}>Sections</p>
                     <p className="mt-1 text-sm font-semibold">{previewResult.sections_found.join(", ")}</p>
                   </div>
                 )}
                 {previewResult.cv?.personal?.full_name && (
                   <div className={`rounded-xl px-3 py-2.5 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
-                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>Name</p>
+                    <p className={`text-[11px] font-semibold ${mutedText}`}>Name</p>
                     <p className="mt-1 text-sm font-semibold">{previewResult.cv.personal.full_name}</p>
                   </div>
                 )}
                 {previewResult.improvements?.length > 0 && (
                   <div className={`rounded-xl p-4 ${isDark ? "bg-slate-950/70" : "bg-white"}`}>
-                    <h3 className={`text-[11px] font-semibold uppercase tracking-wider mb-2 ${mutedText}`}>
+                    <h3 className={`text-[11px] font-semibold mb-2 ${mutedText}`}>
                       Suggested improvements
                     </h3>
                     <ul className={`list-disc pl-5 space-y-1 text-sm ${mutedText}`}>
@@ -741,23 +660,26 @@ const MakeCv = () => {
             )}
           </AnimatePresence>
 
-          <div className="pt-2 flex justify-center">
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="hero-cta-primary w-full sm:w-auto sm:min-w-[340px] sm:px-10 rounded-xl px-6 py-3.5 text-white text-base font-semibold disabled:cursor-not-allowed"
-            >
-              <span>
-                {isLoading
-                  ? isAuthenticated
-                    ? "Building your CV..."
-                    : "Checking your CV..."
-                  : isAuthenticated
-                    ? "Create My CV"
-                    : "Check CV Readiness (Preview)"}
-              </span>
-            </button>
-          </div>
+          <fieldset className="space-y-2">
+            <legend className={labelClass}>Readiness preview</legend>
+            <div className="flex justify-start">
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="hero-cta-primary shrink-0 rounded-full px-10 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed"
+              >
+                <span>
+                  {isLoading
+                    ? isAuthenticated
+                      ? "Building your CV..."
+                      : "Checking your CV..."
+                    : isAuthenticated
+                      ? "Create My CV"
+                      : "Check CV"}
+                </span>
+              </button>
+            </div>
+          </fieldset>
 
           {isAuthenticated && isLoading && (
             <p className={`text-sm flex items-center justify-center gap-2 ${mutedText}`} aria-live="polite">

@@ -66,7 +66,7 @@ const HowItWorks = () => {
         <motion.div
           ref={connectorRef}
           aria-hidden="true"
-          className={`hidden md:block absolute inset-0 z-10 pointer-events-none ${connectorsVisible ? "hiw-connectors--visible" : ""}`}
+          className={`visual-selection-layer-ignore select-none hidden md:block absolute inset-0 z-10 pointer-events-none ${connectorsVisible ? "hiw-connectors--visible" : ""}`}
         >
           {[
             "left-[calc(16.6667%+74px)] right-[calc(50%+74px)]",
@@ -130,7 +130,7 @@ const HowItWorks = () => {
                   </span>
                 </div>
               </div>
-              <h3 className="text-white font-bold text-[1.4rem] leading-[1.15] sm:text-xl sm:leading-[0.85] mb-3 text-left sm:text-center lg:text-left">{title}</h3>
+              <h3 className="text-white font-bold text-[1.55rem] leading-[1.25] sm:text-[1.4rem] sm:leading-[1.1] mb-3 text-left sm:text-center lg:text-left">{title}</h3>
               <p className="text-gray-400 leading-relaxed text-left md:text-base lg:text-lg">{desc}</p>
             </motion.li>
           ))}

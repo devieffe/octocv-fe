@@ -9,9 +9,20 @@
 [data-theme="light"] { color-scheme: light; }
 
 /* ─── Accessibility: visible focus ring ────────────────────────────────────── */
-:focus-visible {
+:focus-visible:not([aria-controls="mobile-nav"]) {
   outline: 2px solid var(--brand-red, #FF65A1);
   outline-offset: 2px;
+}
+
+button[aria-controls="mobile-nav"],
+button[aria-controls="mobile-nav"]:hover,
+button[aria-controls="mobile-nav"]:active,
+button[aria-controls="mobile-nav"]:focus,
+button[aria-controls="mobile-nav"]:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ─── Reduced motion ──────────────────────────────────────────────────────── */
@@ -113,4 +124,23 @@ html.theme-switching *::after {
   section.py-28 { padding-top: 5rem; padding-bottom: 5rem; }
   section.py-14 { padding-top: 2.5rem; padding-bottom: 2.5rem; }
   .break-after-dot { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 639px) {
+  :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):is(.p-8) { padding: 1.25rem; }
+  :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):is(.p-6) { padding: 1rem; }
+  :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):is(.p-5) { padding: 0.85rem; }
+  :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):is(.px-4):is(.py-3, .py-3\.5, .py-4) {
+    padding-inline: 0.75rem;
+    padding-block: 0.55rem;
+  }
+  :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) > .px-5.py-4 {
+    padding: 0.7rem 0.85rem;
+  }
+  :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) .px-5.pb-5 {
+    padding-inline: 0.85rem;
+    padding-bottom: 0.85rem;
+  }
+  .dashboard-shell .dashboard-input { padding: 0.45rem 0.7rem; }
+  footer[aria-label="Site footer"] { padding-top: calc(1rem + 10px); }
 }
