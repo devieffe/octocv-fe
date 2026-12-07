@@ -60,10 +60,10 @@ const StatItem = ({ value, label, index }) => {
     <motion.div ref={statRef} variants={fadeUp} className="text-center">
       <dt className="sr-only">{label}</dt>
       <dd className={`stat-digit-${index} text-4xl md:text-5xl lg:text-6xl font-semibold leading-none`} aria-label={`${value} ${label}`}>
-        <span className="inline-flex items-center align-middle gap-0 whitespace-nowrap">
+        <span className="relative inline-flex items-center justify-center align-middle">
           <span>{displayValue.replace("+", "")}</span>
           {isPlusValue && (
-            <span className="inline-flex items-center justify-center text-[0.72em] leading-none relative -top-[0.01em] ml-0.5 align-middle">+</span>
+            <span className="absolute left-full top-[0.12em] ml-0.5 text-[0.72em] leading-none">+</span>
           )}
         </span>
         <span className="block text-sm text-gray-400 font-normal mt-1" aria-hidden="true">{label}</span>

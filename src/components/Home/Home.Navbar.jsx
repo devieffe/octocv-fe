@@ -7,20 +7,6 @@ import { useTheme } from "../../context/ThemeContext";
 import { selectDashboardPath, selectIsAuthenticated } from "../../slices/authSlice";
 import { SECTION_PATHS, SECTION_IDS_BY_PATH, sectionPathForId } from "./sectionPaths";
 
-const homeNavVariants = {
-  hidden: { opacity: 0, width: 0 },
-  visible: {
-    opacity: 1,
-    width: "auto",
-    transition: { duration: 0.18, ease: "easeOut" },
-  },
-  exit: {
-    opacity: 0,
-    width: 0,
-    transition: { duration: 0.16, ease: "easeIn" },
-  },
-};
-
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -173,37 +159,34 @@ const Navbar = () => {
           </button>
 
           <nav aria-label="Page sections" className="hidden nav:flex items-center justify-center">
-            <AnimatePresence initial={false}>
-              {homeVisible && (
-                <motion.a
-                  key="home"
+            <div
+              className={`grid transition-[grid-template-columns,opacity] duration-300 ease-in-out ${homeVisible ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0 pointer-events-none"}`}
+              aria-hidden={!homeVisible}
+            >
+              <div className="overflow-hidden min-w-0">
+                <a
                   href={SECTION_PATHS.hero}
+                  tabIndex={homeVisible ? 0 : -1}
                   onClick={(event) => navigateToSection(event, SECTION_PATHS.hero)}
-                  variants={homeNavVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className="inline-flex overflow-hidden whitespace-nowrap"
+                  className={`section-nav-link mr-8 inline-flex items-center whitespace-nowrap text-[0.95rem] font-semibold transition-colors ${navLinkClass}`}
                 >
-                  <span className={`section-nav-link inline-flex items-center pr-8 text-[0.95rem] font-semibold transition-colors ${navLinkClass}`}>
-                    Home
-                  </span>
-                </motion.a>
-              )}
-            </AnimatePresence>
+                  Home
+                </a>
+              </div>
+            </div>
             <div className="flex items-center gap-8">
-            {visibleNavLinks.map(({ label, href }) => (
-              <a
-                key={label}
-                href={href}
-                onClick={(event) => navigateToSection(event, href)}
-                className={`section-nav-link inline-flex items-center text-[0.95rem] font-semibold transition-colors ${
-                  activeSection === href ? `${activeNavLinkClass} section-nav-link--active` : navLinkClass
-                }`}
-              >
-                {label}
-              </a>
-            ))}
+              {visibleNavLinks.map(({ label, href }) => (
+                <a
+                  key={label}
+                  href={href}
+                  onClick={(event) => navigateToSection(event, href)}
+                  className={`section-nav-link inline-flex items-center text-[0.95rem] font-semibold transition-colors ${
+                    activeSection === href ? `${activeNavLinkClass} section-nav-link--active` : navLinkClass
+                  }`}
+                >
+                  {label}
+                </a>
+              ))}
             </div>
           </nav>
 

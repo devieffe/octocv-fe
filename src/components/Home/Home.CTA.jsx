@@ -13,7 +13,7 @@ const CTA = () => {
   const isDark = theme === "dark";
 
   return (
-    <section aria-labelledby="cta-heading" className={isDark ? "pt-10 pb-20 sm:pt-12 sm:pb-24 relative overflow-hidden bg-gradient-to-b from-[#020617] via-[#0b1220] to-[#020617]" : "pt-10 pb-20 sm:pt-12 sm:pb-24 relative overflow-hidden bg-gradient-to-b from-slate-100 via-slate-200 to-white"}>
+    <section aria-labelledby="cta-heading" className={isDark ? "pt-10 pb-10 sm:pt-12 sm:pb-24 relative overflow-hidden bg-gradient-to-b from-[#020617] via-[#0b1220] to-[#020617]" : "pt-10 pb-10 sm:pt-12 sm:pb-24 relative overflow-hidden bg-gradient-to-b from-slate-100 via-slate-200 to-white"}>
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[40rem] h-[20rem] bg-red-600/8 rounded-full blur-3xl" />
       </div>
@@ -37,17 +37,17 @@ const CTA = () => {
               to="/signup"
               className="hero-cta hero-cta-primary inline-flex items-center justify-center gap-2 px-8 py-4 text-white font-semibold rounded-xl transition-all duration-200"
             >
-              Get started <ArrowRight size={28} aria-hidden="true" />
+              Get started <ArrowRight size={24} aria-hidden="true" />
             </Link>
             <Link
               to={isAuthenticated ? dashboardPath : "/login"}
-              className={`hero-cta hero-cta-secondary inline-flex items-center justify-center gap-2 px-8 py-4 font-semibold rounded-xl transition-opacity duration-200 ${isDark ? "hero-cta-secondary--dark text-white" : "hero-cta-secondary--light text-slate-900"}`}
+              className={`hero-cta hero-cta-secondary ${isAuthenticated ? "inline-flex" : "hidden sm:inline-flex"} items-center justify-center gap-2 px-8 py-4 font-semibold rounded-xl transition-opacity duration-200 ${isDark ? "hero-cta-secondary--dark text-white" : "hero-cta-secondary--light text-slate-900"}`}
             >
               {isAuthenticated ? "Dashboard" : "Sign in"}
             </Link>
           </motion.div>
           <motion.p className={isDark ? "text-gray-600 text-sm mt-6" : "text-slate-500 text-sm mt-6"}>
-            <strong>Free</strong> &nbsp; · &nbsp;  No card required &nbsp; · &nbsp; Set up in minutes
+            <strong>Free</strong> &nbsp; · &nbsp;  No card required &nbsp; · &nbsp; <span className="sm:hidden">Set up now</span><span className="hidden sm:inline">Set up in minutes</span>
           </motion.p>
         </motion.div>
       </div>

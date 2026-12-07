@@ -41,7 +41,7 @@ const QuestionnaireIntro = () => {
           className="hero-cta-primary w-full inline-flex items-center justify-center gap-2 rounded-xl text-white py-3.5 text-base font-semibold transition-opacity"
         >
           <span>Start Assessments</span>
-          <ArrowRight className="w-7 h-7" />
+          <ArrowRight className="w-6 h-6" />
         </button>
       </div>
     </div>

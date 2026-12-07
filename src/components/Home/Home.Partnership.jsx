@@ -41,7 +41,7 @@ const Partnership = () => {
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 text-red-400 hover:text-red-300 font-semibold transition-colors"
               >
-                Visit website <ArrowRight size={28} strokeWidth={2.5} aria-hidden="true" />
+                Visit website <ArrowRight size={24} strokeWidth={2.5} aria-hidden="true" />
               </a>
             </div>
           </motion.div>

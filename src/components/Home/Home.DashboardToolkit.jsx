@@ -53,7 +53,7 @@ const DashboardToolkit = () => (
             <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
               <Icon size={20} className="text-red-400" aria-hidden="true" />
             </div>
-            <h3 className="text-white font-semibold text-lg md:text-xl lg:text-lg leading-[0.9]">{title}</h3>
+            <h3 className="text-white font-semibold text-[1.35rem] leading-[1.15] sm:text-lg sm:leading-[0.9] md:text-xl lg:text-lg">{title}</h3>
             <p className="text-gray-400 text-sm leading-relaxed flex-1">{text}</p>
           </motion.li>
         ))}

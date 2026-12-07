@@ -115,7 +115,7 @@ const HowItWorks = () => {
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-4 relative list-none m-0 p-0"
+          className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-4 relative list-none m-0 p-0"
           role="list"
         >
           {STEPS.map(({ num, icon: Icon, title, desc }, index) => (
@@ -130,7 +130,7 @@ const HowItWorks = () => {
                   </span>
                 </div>
               </div>
-              <h3 className="text-white font-bold text-xl md:text-xl leading-[0.85] mb-3 text-left sm:text-center lg:text-left">{title}</h3>
+              <h3 className="text-white font-bold text-[1.4rem] leading-[1.15] sm:text-xl sm:leading-[0.85] mb-3 text-left sm:text-center lg:text-left">{title}</h3>
               <p className="text-gray-400 leading-relaxed text-left md:text-base lg:text-lg">{desc}</p>
             </motion.li>
           ))}

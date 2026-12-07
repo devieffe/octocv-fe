@@ -44,7 +44,7 @@ const About = () => (
               to="/make"
               className="inline-flex items-center gap-2 mb-1 text-red-400 hover:text-red-300 font-semibold transition-colors"
             >
-              Try OctoCV <ArrowRight size={28} strokeWidth={2.5} aria-hidden="true" />
+              Try OctoCV <ArrowRight size={24} strokeWidth={2.5} aria-hidden="true" />
             </Link>
           </motion.div>
         </motion.div>
@@ -70,7 +70,7 @@ const About = () => (
                 <Icon size={32} className="text-red-400" />
               </div>
               <div>
-                <h3 className="text-lg md:text-xl lg:text-lg text-white font-semibold leading-[0.85] mb-1">{title}</h3>
+                <h3 className="text-[1.35rem] leading-[1.15] sm:text-lg sm:leading-[0.85] md:text-xl lg:text-lg text-white font-semibold mb-1">{title}</h3>
                 <p className="text-gray-400 text-sm leading-relaxed">{desc}</p>
               </div>
             </motion.li>

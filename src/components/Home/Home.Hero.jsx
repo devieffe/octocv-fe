@@ -81,8 +81,8 @@ const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass
     className={`relative z-[60] flex justify-center items-center w-full ${mobile ? "lg:hidden mt-10 sm:mt-14 mb-0 pt-2" : "hidden lg:flex"}`}
     aria-hidden="true"
   >
-    <div className="relative z-[60] w-full max-w-[min(100%,340px)] sm:max-w-[460px] md:max-w-[500px] lg:max-w-[690px] -translate-x-[20px] translate-y-[20px] flex items-center justify-center">
-      <div className={`hero-picture-circle relative z-[80] w-full aspect-square rounded-full overflow-hidden flex items-center justify-center translate-y-[20px] lg:-translate-y-[10px] ${isDark ? "hero-picture-circle--dark" : "hero-picture-circle--light"}`}>
+    <div className={`relative z-[60] w-full max-w-[min(100%,340px)] sm:max-w-[460px] md:max-w-[500px] lg:max-w-[690px] flex items-center justify-center ${mobile ? "scale-95" : "-translate-x-[20px] translate-y-[20px]"}`}>
+      <div className={`hero-picture-circle relative z-[80] w-full aspect-square rounded-full overflow-hidden flex items-center justify-center ${mobile ? "" : "translate-y-[20px] lg:-translate-y-[10px]"} ${isDark ? "hero-picture-circle--dark" : "hero-picture-circle--light"}`}>
         <img
           src={myImage}
           alt="Career professional — OctoCV platform user"
@@ -188,7 +188,7 @@ const Hero = () => {
             <motion.div variants={fadeUp} className="-mb-2">
               <span
                 aria-label="Career Platform badge"
-                className={`inline-flex items-center gap-1 text-xs font-semibold tracking-wide uppercase ${isDark ? "text-red-400" : "text-red-600"}`}
+                className="inline-flex items-center gap-1 text-xs font-semibold tracking-wide uppercase text-red-500"
               >
                 <Sparkles size={20} aria-hidden="true" />
                 Career development platform
@@ -219,7 +219,7 @@ const Hero = () => {
                 animate="visible"
                 className="hero-cta hero-cta-primary flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-6 lg:px-8 py-3.5 sm:py-4 !text-white font-semibold rounded-xl transition-all duration-200"
               >
-                <span>Start for free</span> <ArrowRight size={28} aria-hidden="true" />
+                <span>Start for free</span> <ArrowRight className="hidden sm:block" size={24} aria-hidden="true" />
               </MotionLink>
               <motion.a
                 href={SECTION_PATHS["how-it-works"]}

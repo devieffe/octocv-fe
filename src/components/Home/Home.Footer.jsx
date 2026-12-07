@@ -46,7 +46,7 @@ const Footer = () => {
   const staticClass = `${isDark ? "text-gray-600" : "text-slate-400"} inline-block text-base lg:text-sm leading-snug whitespace-nowrap`;
 
   return (
-    <footer aria-label="Site footer" className={isDark ? "bg-slate-950 pt-12 pb-[25px] sm:pt-[30px] sm:pb-8 lg:pt-12 lg:pb-16" : "bg-white pt-12 pb-[25px] sm:pt-[30px] sm:pb-8 lg:pt-12 lg:pb-16"}>
+    <footer aria-label="Site footer" className={isDark ? "bg-slate-950 pt-4 pb-[25px] sm:pt-[30px] sm:pb-8 lg:pt-12 lg:pb-16" : "bg-white pt-4 pb-[25px] sm:pt-[30px] sm:pb-8 lg:pt-12 lg:pb-16"}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-12 items-start gap-10 sm:gap-x-5 sm:gap-y-8 lg:gap-8 border-t border-transparent pt-8 sm:border-t-0 sm:pt-0">
           <div className="max-w-[215px] shrink-0 sm:hidden lg:col-span-3 lg:block">
