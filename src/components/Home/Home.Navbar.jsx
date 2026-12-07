@@ -8,24 +8,16 @@ import { selectDashboardPath, selectIsAuthenticated } from "../../slices/authSli
 import { SECTION_PATHS, SECTION_IDS_BY_PATH, sectionPathForId } from "./sectionPaths";
 
 const homeNavVariants = {
-  hidden: { opacity: 0, width: 0, marginRight: "-2rem" },
+  hidden: { opacity: 0, width: 0 },
   visible: {
     opacity: 1,
     width: "auto",
-    marginRight: "0rem",
-    transition: {
-      duration: 0.14,
-      ease: "easeOut",
-    },
+    transition: { duration: 0.18, ease: "easeOut" },
   },
   exit: {
     opacity: 0,
     width: 0,
-    marginRight: "-2rem",
-    transition: {
-      duration: 0.12,
-      ease: "easeIn",
-    },
+    transition: { duration: 0.16, ease: "easeIn" },
   },
 };
 
@@ -33,16 +25,21 @@ const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(SECTION_PATHS.hero);
+  const [homeVisible, setHomeVisible] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const dashboardPath = useSelector(selectDashboardPath);
   const location = useLocation();
   const navigate = useNavigate();
   const pendingSectionRef = useRef(SECTION_IDS_BY_PATH[location.pathname] || null);
+  const scrollSpyNavigation = useRef(false);
   const bgState = { backgroundLocation: location };
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      const next = window.scrollY > 24;
+      setScrolled((current) => (current === next ? current : next));
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -65,16 +62,31 @@ const Navbar = () => {
       });
 
       if (!focusedSection) {
-        setActiveSection("");
+        setHomeVisible(window.scrollY > 80);
         return;
       }
 
       const sectionId = focusedSection.id || (focusedSection.getAttribute("aria-labelledby") === "hero-heading" ? "hero" : "");
-      if (pendingSectionRef.current && pendingSectionRef.current !== sectionId) return;
+      if (pendingSectionRef.current && sectionId && pendingSectionRef.current !== sectionId) return;
       if (pendingSectionRef.current === sectionId) pendingSectionRef.current = null;
+
+      if (sectionId === "hero") {
+        setHomeVisible(false);
+        setActiveSection((current) => (current === SECTION_PATHS.hero ? current : SECTION_PATHS.hero));
+        if (window.location.pathname !== SECTION_PATHS.hero) {
+          scrollSpyNavigation.current = true;
+          navigate(SECTION_PATHS.hero, { replace: true });
+        }
+        return;
+      }
+
+      setHomeVisible(true);
+      if (!sectionId) return;
+
       const sectionPath = sectionPathForId(sectionId);
-      setActiveSection(sectionPath || "");
+      setActiveSection((current) => (current === (sectionPath || "") ? current : (sectionPath || "")));
       if (sectionPath && window.location.pathname !== sectionPath) {
+        scrollSpyNavigation.current = true;
         navigate(sectionPath, { replace: true });
       }
     };
@@ -89,6 +101,10 @@ const Navbar = () => {
   }, [navigate]);
 
   useEffect(() => {
+    if (scrollSpyNavigation.current) {
+      scrollSpyNavigation.current = false;
+      return;
+    }
     const sectionId = SECTION_IDS_BY_PATH[location.pathname];
     if (!sectionId) return;
     pendingSectionRef.current = sectionId;
@@ -145,40 +161,37 @@ const Navbar = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center h-16">
-          {scrolled ? (
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              aria-label="OctoCV — scroll to top"
-              className={`text-[1.65rem] font-black tracking-tight justify-self-start cursor-pointer ${isDark ? "text-white" : "text-slate-900"}`}
-            >
-              Octo<span className="text-red-500" aria-hidden="true">CV</span>
-            </button>
-          ) : (
-            <span
-              aria-label="OctoCV"
-              className={`text-[1.65rem] font-black tracking-tight justify-self-start select-none ${isDark ? "text-white" : "text-slate-900"}`}
-            >
-              Octo<span className="text-red-500" aria-hidden="true">CV</span>
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            aria-label={scrolled ? "OctoCV — scroll to top" : "OctoCV"}
+            className={`text-[1.65rem] font-black tracking-tight justify-self-start bg-transparent border-0 p-0 ${scrolled ? "cursor-pointer" : "cursor-default"} ${isDark ? "text-white" : "text-slate-900"}`}
+          >
+            Octo<span className="text-red-500" aria-hidden="true">CV</span>
+          </button>
 
-          <nav aria-label="Page sections" className="hidden nav:flex items-center justify-center gap-8">
+          <nav aria-label="Page sections" className="hidden nav:flex items-center justify-center">
             <AnimatePresence initial={false}>
-              {activeSection !== "#hero" && (
+              {homeVisible && (
                 <motion.a
+                  key="home"
                   href={SECTION_PATHS.hero}
                   onClick={(event) => navigateToSection(event, SECTION_PATHS.hero)}
+                  variants={homeNavVariants}
                   initial="hidden"
                   animate="visible"
                   exit="exit"
-                  variants={homeNavVariants}
-                  className={`section-nav-link inline-flex items-center overflow-hidden whitespace-nowrap text-[0.95rem] font-semibold transition-colors ${navLinkClass}`}
+                  className="inline-flex overflow-hidden whitespace-nowrap"
                 >
-                  Home
+                  <span className={`section-nav-link inline-flex items-center pr-8 text-[0.95rem] font-semibold transition-colors ${navLinkClass}`}>
+                    Home
+                  </span>
                 </motion.a>
               )}
             </AnimatePresence>
+            <div className="flex items-center gap-8">
             {visibleNavLinks.map(({ label, href }) => (
               <a
                 key={label}
@@ -191,6 +204,7 @@ const Navbar = () => {
                 {label}
               </a>
             ))}
+            </div>
           </nav>
 
           <div className="hidden nav:flex items-center gap-[10px] justify-self-end">

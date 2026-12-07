@@ -44,7 +44,7 @@ const About = () => (
               to="/make"
               className="inline-flex items-center gap-2 mb-1 text-red-400 hover:text-red-300 font-semibold transition-colors"
             >
-              Try OctoCV <ArrowRight size={20} strokeWidth={2.25} aria-hidden="true" />
+              Try OctoCV <ArrowRight size={28} strokeWidth={2.5} aria-hidden="true" />
             </Link>
           </motion.div>
         </motion.div>

@@ -1,6 +1,6 @@
 import "./style.scss";
 import React, { useEffect } from "react";
-import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import Home from "./components/HomePage";
 import SignUp from "./components/user/SignUp";
@@ -37,8 +37,10 @@ const emailVerificationRequired =
 const HomeRoute = () => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const dashboardPath = useSelector(selectDashboardPath);
+  const { pathname } = useLocation();
 
-  return isAuthenticated ? <Navigate to={dashboardPath} replace /> : <Home />;
+  if (isAuthenticated && pathname === "/") return <Navigate to={dashboardPath} replace />;
+  return <Home />;
 };
 
 const App = () => {
@@ -63,12 +65,14 @@ const App = () => {
       <div className="app-shell">
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<HomeRoute />} />
-          <Route path="/features" element={<Home />} />
-          <Route path="/how-it-works" element={<Home />} />
-          <Route path="/about" element={<Home />} />
-          <Route path="/faq" element={<Home />} />
-          <Route path="/project" element={<Home />} />
+          <Route element={<HomeRoute />}>
+            <Route path="/" />
+            <Route path="/features" />
+            <Route path="/how-it-works" />
+            <Route path="/about" />
+            <Route path="/faq" />
+            <Route path="/project" />
+          </Route>
           <Route path="/partnership" element={<Navigate to="/project" replace />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/unauthorized" element={

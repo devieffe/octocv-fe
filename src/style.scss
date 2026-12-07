@@ -1,7 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap');
 
 html {
-  --brand-red: #f97070;
+  --brand-red: #FF65A1;
+  --brand-red-hover: #F24D94;
+  --brand-red-soft: #FF93BD;
+  --brand-red-mid: #FF7CAF;
+  --brand-red-deep: #D95689;
+  --brand-red-ink: #B24771;
   background-color: #020617;
   font-family: 'Poppins', sans-serif;
   font-size: 1.25rem;
@@ -9,7 +14,7 @@ html {
 }
 
 html[data-theme="light"] {
-  --brand-red: #ff6b77;
+  --brand-red: #FF65A1;
 }
 
 @media (max-width: 1440px) {
@@ -115,8 +120,8 @@ main section[id] {
   background-color: #ffffff;
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(249, 112, 112, 0.55) 0,
-    rgba(249, 112, 112, 0.55) 1px,
+    rgba(255, 101, 161, 0.55) 0,
+    rgba(255, 101, 161, 0.55) 1px,
     transparent 1px,
     transparent 2px
   );
@@ -204,8 +209,8 @@ main section[id] {
     background-color: #020617;
     background-image: repeating-linear-gradient(
       to bottom,
-      rgba(249, 112, 112, 0.55) 0,
-      rgba(249, 112, 112, 0.55) 1px,
+      rgba(255, 101, 161, 0.55) 0,
+      rgba(255, 101, 161, 0.55) 1px,
       transparent 1px,
       transparent 2px
     );
@@ -485,9 +490,22 @@ main section[id] {
   z-index: 1;
 }
 
-.hero-cta-primary:hover {
-  box-shadow: 0 16px 36px color-mix(in srgb, var(--brand-red) 32%, transparent);
+.hero-cta-primary svg {
+  width: 1.75rem;
+  height: 1.75rem;
 }
+
+.hero-cta-primary:hover {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(253, 224, 71, 0.45) 0%, rgba(253, 224, 71, 0.14) 18%, transparent 42%) right top / 200% 100% no-repeat,
+    var(--brand-red-hover);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--brand-red-hover) 36%, transparent);
+}
+
+.stat-digit-0 { color: var(--brand-red-soft); }
+.stat-digit-1 { color: var(--brand-red-mid); }
+.stat-digit-2 { color: var(--brand-red); }
+.stat-digit-3 { color: var(--brand-red-deep); }
 
 .tv-noise {
   background-image: radial-gradient(rgba(255, 255, 255, 0.14) 0.7px, transparent 0.8px), radial-gradient(rgba(120, 149, 255, 0.15) 0.6px, transparent 0.7px);

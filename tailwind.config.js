@@ -14,11 +14,11 @@ module.exports = {
       },
       colors: {
         red: {
-          300: "#fcb3b3",
-          400: "#fa8c8c",
-          500: "#f97070",
-          600: "#f97070",
-          700: "#e05252",
+          300: "#FFBAD5",
+          400: "#FF93BD",
+          500: "#FF65A1",
+          600: "#D95689",
+          700: "#B24771",
         },
         engineering_orange: {
           DEFAULT: "#c0180c",

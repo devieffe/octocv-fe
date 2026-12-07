@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sparkles, FileText, ArrowRight, TrendingUp, Award, User } from "lucide-react";
-import { publicApi } from "../../api/axiosInstance";
+import useUserCount from "./useUserCount";
 import myImage from "../../assets/HomePage/man.png";
 import avatar1 from "../../assets/HomePage/avatar-1.jpg";
 import avatar2 from "../../assets/HomePage/avatar-2.jpg";
@@ -124,7 +124,7 @@ const HeroVisual = ({ isDark, bubbleCardClass, bubbleLabelClass, bubbleTextClass
 const Hero = () => {
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const [userCount, setUserCount] = useState(null);
+  const userCount = useUserCount();
 
   const shuffledCards = useMemo(
     () => [...HERO_CARDS].sort(() => Math.random() - 0.5),
@@ -158,21 +158,6 @@ const Hero = () => {
       ...Array(emptyCount).fill(null),
     ];
     return slots.sort(() => Math.random() - 0.5);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    publicApi
-      .get("/api/stats/users-count/")
-      .then((res) => {
-        if (active && typeof res.data?.count === "number") {
-          setUserCount(res.data.count);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
   }, []);
 
   const bubbleCardClass = isDark
@@ -234,7 +219,7 @@ const Hero = () => {
                 animate="visible"
                 className="hero-cta hero-cta-primary flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-6 lg:px-8 py-3.5 sm:py-4 !text-white font-semibold rounded-xl transition-all duration-200"
               >
-                <span>Start for free</span> <ArrowRight size={18} aria-hidden="true" />
+                <span>Start for free</span> <ArrowRight size={28} aria-hidden="true" />
               </MotionLink>
               <motion.a
                 href={SECTION_PATHS["how-it-works"]}

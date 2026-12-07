@@ -4,7 +4,7 @@
 }
 
 :is(.dashboard-shell, .dashboard-dialog) :is(button, a, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #f97070 !important;
+  outline: 2px solid #FF65A1 !important;
   outline-offset: 3px;
 }
 
@@ -52,8 +52,8 @@
 }
 
 .dashboard-button:disabled { opacity: 0.5; }
-.dashboard-primary { background: #b6333b; color: #fff; }
-.dashboard-primary:hover:not(:disabled) { background: #9d2931; }
+.dashboard-primary { background: var(--brand-red); color: #fff; }
+.dashboard-primary:hover:not(:disabled) { background: var(--brand-red-hover); }
 
 .dashboard-shell .dashboard-input {
   width: 100%;

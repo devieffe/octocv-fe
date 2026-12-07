@@ -37,7 +37,7 @@ const CTA = () => {
               to="/signup"
               className="hero-cta hero-cta-primary inline-flex items-center justify-center gap-2 px-8 py-4 text-white font-semibold rounded-xl transition-all duration-200"
             >
-              Get started <ArrowRight size={20} aria-hidden="true" />
+              Get started <ArrowRight size={28} aria-hidden="true" />
             </Link>
             <Link
               to={isAuthenticated ? dashboardPath : "/login"}

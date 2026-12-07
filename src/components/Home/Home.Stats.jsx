@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, useInView } from "framer-motion";
+import useUserCount from "./useUserCount";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
@@ -15,7 +16,6 @@ const STATS = [
   { value: "3", label: "career assessments" },
   { value: "2", label: "career maps" },
   { value: "5", label: "career journeys" },
-  { value: "150+", label: "users" },
 ];
 
 const useCountUp = (target, active, duration = 700) => {
@@ -59,7 +59,7 @@ const StatItem = ({ value, label, index }) => {
   return (
     <motion.div ref={statRef} variants={fadeUp} className="text-center">
       <dt className="sr-only">{label}</dt>
-      <dd className={`text-4xl md:text-5xl lg:text-6xl font-semibold leading-none ${index === 0 ? "text-[#FA7A68]" : index === 3 ? "text-[#E85D5D]" : "text-red-500"}`} aria-label={`${value} ${label}`}>
+      <dd className={`stat-digit-${index} text-4xl md:text-5xl lg:text-6xl font-semibold leading-none`} aria-label={`${value} ${label}`}>
         <span className="inline-flex items-center align-middle gap-0 whitespace-nowrap">
           <span>{displayValue.replace("+", "")}</span>
           {isPlusValue && (
@@ -72,22 +72,27 @@ const StatItem = ({ value, label, index }) => {
   );
 };
 
-const Stats = () => (
-  <section aria-label="Platform statistics" className="bg-slate-900 border-y border-white/5 py-10 sm:py-14">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <motion.dl
-        variants={stagger}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true }}
-        className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-4 lg:gap-8"
-      >
-        {STATS.map(({ value, label }, index) => (
-          <StatItem key={label} value={value} label={label} index={index} />
-        ))}
-      </motion.dl>
-    </div>
-  </section>
-);
+const Stats = () => {
+  const userCount = useUserCount();
+  const stats = [...STATS, { value: `${userCount ?? 0}+`, label: "users" }];
+
+  return (
+    <section aria-label="Platform statistics" className="bg-slate-900 border-y border-white/5 py-10 sm:py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <motion.dl
+          variants={stagger}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true }}
+          className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-4 lg:gap-8"
+        >
+          {stats.map(({ value, label }, index) => (
+            <StatItem key={label} value={value} label={label} index={index} />
+          ))}
+        </motion.dl>
+      </div>
+    </section>
+  );
+};
 
 export default Stats;
