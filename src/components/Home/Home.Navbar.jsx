@@ -219,14 +219,14 @@ const Navbar = () => {
           </div>
 
           <div className="nav:hidden flex items-center gap-2 col-start-3 justify-self-end">
-            <div className="relative">
+            <div className={`relative ${menuOpen ? (isDark ? "[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.35))]" : "[filter:drop-shadow(0_8px_16px_rgba(15,23,42,0.12))]") : ""}`}>
               <button
                 type="button"
                 aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-nav"
                 onClick={() => setMenuOpen(!menuOpen)}
-                className={`w-10 h-10 flex items-center justify-center transition-colors relative z-10 ${
+                className={`w-10 h-10 flex items-center justify-center transition-colors relative z-10 outline-none focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent] ${
                   menuOpen
                     ? `rounded-t-xl rounded-b-none border border-b-transparent shadow-none ${
                         isDark ? "bg-slate-900 border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
@@ -252,11 +252,11 @@ const Navbar = () => {
                   <motion.nav
                     id="mobile-nav"
                     aria-label="Mobile navigation"
-                    initial={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
-                    animate={{ opacity: 1, clipPath: "inset(0 0 0% 0)" }}
-                    exit={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
+                    initial={{ opacity: 0, clipPath: "inset(0 0 100% 0 round 1rem 0 1rem 1rem)" }}
+                    animate={{ opacity: 1, clipPath: "inset(0 0 0% 0 round 1rem 0 1rem 1rem)" }}
+                    exit={{ opacity: 0, clipPath: "inset(0 0 100% 0 round 1rem 0 1rem 1rem)" }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className={`absolute right-0 top-full -mt-px w-56 rounded-2xl rounded-tr-none border p-2 flex flex-col gap-1 shadow-xl overflow-hidden ${
+                    className={`absolute right-0 top-full -mt-px w-56 rounded-2xl rounded-tr-none border p-2 flex flex-col gap-1 [background-clip:border-box] ${
                       isDark ? "bg-slate-900 border-white/10" : "bg-white border-slate-200"
                     }`}
                   >
