@@ -235,6 +235,7 @@ const MakeCv = () => {
 
   const handleUpload = async (e) => {
     e.preventDefault();
+    return;
 
     if (!file) {
       setError("Please select a CV file to upload.");
@@ -485,7 +486,7 @@ const MakeCv = () => {
               <label htmlFor="cvUpload" className={labelClass}>
                 Your CV (PDF, DOC, DOCX only)
               </label>
-              <label htmlFor="cvUpload" className={uploadButtonClass}>
+              <label htmlFor="cvUpload" className={`${uploadButtonClass} pointer-events-none opacity-50`}>
                 <Upload className="w-4 h-4" aria-hidden="true" />
                 Upload
               </label>
@@ -495,6 +496,7 @@ const MakeCv = () => {
                 id="cvUpload"
                 accept=".pdf,.doc,.docx"
                 onChange={handleFileChange}
+                disabled
                 className="sr-only"
               />
             </div>
@@ -504,7 +506,7 @@ const MakeCv = () => {
                 Your photo (optional)
               </label>
               <div className="flex items-center gap-2">
-                <label htmlFor="cvPhotoUpload" className={uploadButtonClass}>
+                <label htmlFor="cvPhotoUpload" className={`${uploadButtonClass} pointer-events-none opacity-50`}>
                   <ImagePlus className="w-4 h-4" aria-hidden="true" />
                   Upload
                 </label>
@@ -525,6 +527,7 @@ const MakeCv = () => {
                 id="cvPhotoUpload"
                 accept=".png,.jpg,.jpeg,image/png,image/jpeg"
                 onChange={handlePhotoChange}
+                disabled
                 className="sr-only"
               />
             </div>
@@ -665,7 +668,7 @@ const MakeCv = () => {
             <div className="flex justify-start">
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled
                 className="hero-cta-primary shrink-0 rounded-full px-10 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed"
               >
                 <span>

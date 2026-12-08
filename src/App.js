@@ -1,6 +1,8 @@
 import "./style.scss";
 import React, { useEffect } from "react";
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { SECTION_PATHS } from "./components/Home/sectionPaths";
 import { useSelector } from "react-redux";
 import Home from "./components/HomePage";
 import SignUp from "./components/user/SignUp";
@@ -43,6 +45,57 @@ const HomeRoute = () => {
   return <Home />;
 };
 
+const LANDING_PATHS = new Set(Object.values(SECTION_PATHS));
+
+const shellKey = (pathname) => {
+  if (LANDING_PATHS.has(pathname)) return "landing";
+  if (
+    pathname === "/make" ||
+    pathname === "/careerpath" ||
+    pathname === "/blank" ||
+    pathname === "/onboarding" ||
+    pathname === "/user" ||
+    pathname === "/questionnaire" ||
+    pathname === "/problemsolvingtest" ||
+    pathname === "/computerliteracytest" ||
+    pathname === "/motivationalsurvey" ||
+    pathname === "/settings" ||
+    pathname.startsWith("/admin")
+  ) {
+    return "dashboard";
+  }
+  if (
+    pathname === "/signup" ||
+    pathname === "/login" ||
+    pathname === "/forgot-password" ||
+    pathname === "/verify-email" ||
+    pathname === "/resend-verification" ||
+    pathname === "/authenticate" ||
+    pathname.startsWith("/reset-password")
+  ) {
+    return "auth";
+  }
+  return pathname;
+};
+
+const AppRoutes = () => {
+  const location = useLocation();
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={shellKey(location.pathname)}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.16, ease: "easeOut" }}
+      >
+        <AppRouteTable location={location} />
+      </motion.div>
+    </AnimatePresence>
+  );
+};
+
 const App = () => {
   useEffect(() => {
     const updateScale = () => {
@@ -63,7 +116,14 @@ const App = () => {
   return (
     <Router>
       <div className="app-shell">
-        <Routes>
+        <AppRoutes />
+      </div>
+    </Router>
+  );
+};
+
+const AppRouteTable = ({ location }) => (
+        <Routes location={location}>
           {/* Public Routes */}
           <Route element={<HomeRoute />}>
             <Route path="/" />
@@ -117,9 +177,6 @@ const App = () => {
             <Route path="/admin/user/:id" element={<StaffRoute><AdminUserDetail /></StaffRoute>} />
           </Route>
         </Routes>
-      </div>
-    </Router>
-  );
-};
+);
 
 export default App;

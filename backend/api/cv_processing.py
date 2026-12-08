@@ -27,6 +27,14 @@ from .serializers import CVSerializer
 
 logger = logging.getLogger(__name__)
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+
+
+def _signed_download_url(filename):
+    from django.core.signing import TimestampSigner
+    from urllib.parse import quote
+
+    token = quote(TimestampSigner(salt='cv-download').sign(filename), safe='')
+    return settings.SERVER_URL.rstrip('/') + reverse('download_cv', kwargs={'filename': filename}) + f'?token={token}'
 MAX_CV_TEXT_LENGTH = 50000
 CV_EXTENSIONS = {'.pdf', '.doc', '.docx'}
 AI_CV_ENABLED = False
@@ -409,7 +417,7 @@ def generate_cv(request, *, staff=False):
         if neon_storage_configured():
             download_url = upload_cv_to_neon(output_path, object_path)
         if not download_url:
-            download_url = settings.SERVER_URL.rstrip('/') + reverse('download_cv', kwargs={'filename': filename})
+            download_url = _signed_download_url(filename)
 
         profile_saved = True
         if not staff and profile_data['personal'].get('full_name') and profile_data['personal'].get('email'):
@@ -597,7 +605,7 @@ def generate_account_cv(request):
         object_path = f'generated/{owner}/{filename}'
         download_url = upload_cv_to_neon(output_path, object_path) if neon_storage_configured() else None
         if not download_url:
-            download_url = settings.SERVER_URL.rstrip('/') + reverse('download_cv', kwargs={'filename': filename})
+            download_url = _signed_download_url(filename)
 
         sections = [
             label for key, label in (

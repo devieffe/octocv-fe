@@ -98,27 +98,15 @@ English, Hebrew
         self.client.force_authenticate(self.user)
         response = self.upload('/api/upload-cv/', template_id='modern')
 
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data['template_id'], 'modern')
-        self.assertEqual(GeneralUserInfo.objects.get(user=self.user).full_name, 'Test Person')
-        self.assertTrue(response.data['profile_saved'])
-        self.assertEqual(self.render.call_args.kwargs['template_id'], 'modern')
-        self.assertEqual(self.render.call_args.args[0]['projects'][0]['title'], 'Portfolio Tracker')
-        self.assertNotIn('Example project', [item['title'] for item in self.render.call_args.args[0]['projects']])
-        self.assertEqual(response.data['format'], 'docx')
-        download_path = '/' + response.data['url'].split('/', 3)[-1]
-        downloaded = self.client.get(download_path)
-        self.assertEqual(b''.join(downloaded.streaming_content), b'generated cv')
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'CV upload is turned off.')
 
     def test_staff_cv_uses_the_same_pipeline_without_saving_a_profile(self):
         self.client.force_authenticate(self.staff)
         response = self.upload('/admin/upload-cv-by-staff/')
 
-        self.assertEqual(response.status_code, 201)
-        self.assertNotIn('template_id', response.data)
-        self.assertIsNone(self.render.call_args.kwargs['template_id'])
-        self.assertFalse(GeneralUserInfo.objects.filter(user=self.staff).exists())
-        self.assertEqual(response.data['format'], 'docx')
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'CV upload is turned off.')
 
     def test_staff_endpoint_rejects_non_staff(self):
         self.client.force_authenticate(self.user)
@@ -128,21 +116,16 @@ English, Hebrew
     def test_missing_and_invalid_uploads_are_rejected(self):
         self.client.force_authenticate(self.staff)
         response = self.client.post('/admin/upload-cv-by-staff/', {}, format='multipart')
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data['error'], 'No file uploaded.')
+        self.assertEqual(response.status_code, 403)
 
         self.client.force_authenticate(self.user)
         response = self.upload('/api/upload-cv/', template_id='unknown')
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 403)
 
     def test_guest_preview_uses_the_same_extraction(self):
         response = self.upload('/api/preview-cv-check/')
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.data['valid'])
-        self.assertEqual(response.data['cv']['personal']['full_name'], 'Test Person')
-        self.assertIn('Skills', response.data['sections_found'])
-        self.assertEqual(response.data['cv']['projects'][0]['title'], 'Portfolio Tracker')
-        self.extract.assert_called_once()
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'CV upload is turned off.')
 
     def test_sparse_cv_gets_evidence_based_improvement_suggestions(self):
         result = read_cv_text('Sam Example\nsam@example.com\nSkills\nPython')
@@ -164,18 +147,15 @@ English, Hebrew
             'file': SimpleUploadedFile('resume.docx', contents.getvalue()),
         }, format='multipart')
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['cv']['personal']['full_name'], 'Sam Example')
-        self.assertEqual(response.data['cv']['skills'], ['Python', 'Django'])
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'CV upload is turned off.')
 
     def test_pdf_output_uses_the_same_local_reader_and_builder_pipeline(self):
         self.client.force_authenticate(self.user)
         response = self.upload('/api/upload-cv/', template_id='modern', format='pdf')
 
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data['format'], 'pdf')
-        self.pdf_render.assert_called_once()
-        self.assertEqual(self.render.call_args.kwargs['template_id'], 'modern')
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'CV upload is turned off.')
 
     def test_real_student_and_staff_templates_produce_docx(self):
         with patch('api.cv_processing.create_new_cv_docx', wraps=create_new_cv_docx) as render:
@@ -183,13 +163,9 @@ English, Hebrew
                 with self.subTest(path=path):
                     self.client.force_authenticate(user)
                     response = self.upload(path)
-                    self.assertEqual(response.status_code, 201)
-                    output_path = Path(render.call_args.args[2])
-                    self.addCleanup(output_path.unlink, missing_ok=True)
-                    document = Document(BytesIO(output_path.read_bytes()))
-                    text = '\n'.join(p.text for p in document.paragraphs)
-                    text += '\n' + '\n'.join(cell.text for table in document.tables for row in table.rows for cell in row.cells)
-                    self.assertIn('Test Person', text)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.data['error'], 'CV upload is turned off.')
+                    self.assertFalse(render.called)
 
     def test_real_pdf_renderer_produces_selectable_text(self):
         parsed = read_cv_text(self.CV_TEXT)['cv']

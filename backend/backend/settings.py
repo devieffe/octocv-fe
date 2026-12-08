@@ -48,18 +48,31 @@ DEBUG = env_bool('DEBUG', False)
 ON_VERCEL = bool(os.getenv('VERCEL'))
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
-    if DEBUG or ON_VERCEL:
+    if DEBUG and not ON_VERCEL:
         SECRET_KEY = 'local-only-insecure-secret-key'
     else:
-        raise ImproperlyConfigured('DJANGO_SECRET_KEY must be configured when DEBUG is disabled.')
+        raise ImproperlyConfigured('DJANGO_SECRET_KEY must be configured.')
 
-if DEBUG or ON_VERCEL:
-    ALLOWED_HOSTS = ["*"]
-else:
-    parsed_server = urlparse(SERVER_URL)
-    allowed_host = parsed_server.hostname
-    extra_hosts = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()]
-    ALLOWED_HOSTS = list(dict.fromkeys(host for host in (allowed_host, *extra_hosts) if host))
+def _host_from(value):
+    value = (value or '').strip()
+    if not value:
+        return ''
+    if '://' not in value:
+        value = f'https://{value}'
+    return urlparse(value).hostname or ''
+
+_extra_hosts = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()]
+ALLOWED_HOSTS = list(dict.fromkeys(host for host in (
+    _host_from(SERVER_URL),
+    _host_from(FRONTEND_URL),
+    _host_from(os.getenv('VERCEL_PROJECT_PRODUCTION_URL', '')),
+    _host_from(os.getenv('VERCEL_URL', '')),
+    _host_from(os.getenv('VERCEL_BRANCH_URL', '')),
+    *_extra_hosts,
+    *(['localhost', '127.0.0.1'] if DEBUG else []),
+) if host))
+if not ALLOWED_HOSTS:
+    raise ImproperlyConfigured('ALLOWED_HOSTS could not be determined.')
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -246,8 +259,8 @@ EMAIL_BACKEND = (
 )
 
 MOTIVATION_WEIGHTS = os.getenv('MOTIVATION_WEIGHTS') or '[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]'
-LITERACY_CORRECT_ANSWERS = os.getenv('LITERACY_CORRECT_ANSWERS') or '["B", "C", "C", "B", "D", "B", "B", "A", "C", "C"]'
-LOGIC_CORRECT_ANSWERS = os.getenv('LOGIC_CORRECT_ANSWERS') or '["B", "B", "B", "B", "A", "A", "B", "C", "C", "C"]'
+LITERACY_CORRECT_ANSWERS = os.getenv('LITERACY_CORRECT_ANSWERS') or ''
+LOGIC_CORRECT_ANSWERS = os.getenv('LOGIC_CORRECT_ANSWERS') or ''
 
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
@@ -261,10 +274,11 @@ else:
     ]))
 
 if ON_VERCEL:
-    CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
-    production_host = os.getenv('VERCEL_PROJECT_PRODUCTION_URL', '').strip()
-    if production_host:
-        CSRF_TRUSTED_ORIGINS.append(f'https://{production_host}')
+    CSRF_TRUSTED_ORIGINS = []
+    for origin in (SERVER_URL, FRONTEND_URL, os.getenv('VERCEL_PROJECT_PRODUCTION_URL', '')):
+        host = _host_from(origin)
+        if host:
+            CSRF_TRUSTED_ORIGINS.append(f'https://{host}')
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = list(default_headers) + [

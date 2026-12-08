@@ -14,9 +14,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 from django.db.models import Value
 from django.db.models.functions import Concat
 from .cv_templates import CV_TEMPLATE_CATALOG
-from .cv_processing import CVInputError, analyze_uploaded_cv, generate_cv, generate_account_cv
 from .cv_account_data import build_cv_account_data
-import os, tempfile, ast
+import os, re, tempfile, ast
 from .permissions import HasPassedTests
 from rest_framework.exceptions import ValidationError
 from rest_framework.exceptions import PermissionDenied
@@ -68,14 +67,21 @@ from .serializers import (
 User = get_user_model()
 
 def download_cv(request, filename):
-    temp_dir = tempfile.gettempdir()
-    file_path = os.path.join(temp_dir, filename)
-    
-    if os.path.exists(file_path):
-        return FileResponse(open(file_path, 'rb'), 
-            as_attachment=True, filename=filename)
+    from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 
-    raise Http404("File not found")
+    signer = TimestampSigner(salt='cv-download')
+    try:
+        signed_name = signer.unsign(request.GET.get('token', ''), max_age=60 * 60)
+    except (BadSignature, SignatureExpired):
+        raise Http404("File not found")
+    if signed_name != filename or not re.fullmatch(r'[\w.-]{1,180}\.(pdf|docx)', filename):
+        raise Http404("File not found")
+
+    root = os.path.realpath(tempfile.gettempdir())
+    file_path = os.path.realpath(os.path.join(root, os.path.basename(filename)))
+    if os.path.commonpath([root, file_path]) != root or not os.path.isfile(file_path):
+        raise Http404("File not found")
+    return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=filename)
 
 def _parse_list_setting(raw_value, fallback):
     if not raw_value:
@@ -150,27 +156,14 @@ class PreviewCVCheckView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
-        try:
-            analysis = analyze_uploaded_cv(request.FILES.get('file'))
-        except CVInputError as exc:
-            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception:
-            return Response(
-                {'error': 'Could not read text from this file.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        analysis['valid'] = True
-        analysis['has_linkedin'] = bool(analysis['cv']['personal']['LinkedIn'])
-        analysis['has_github'] = bool(analysis['cv']['personal']['GitHub'])
-        analysis['message'] = 'CV read locally. Review the extracted sections and improvement suggestions below.'
-        return Response(analysis, status=status.HTTP_200_OK)
+        return Response({'error': 'CV upload is turned off.'}, status=status.HTTP_403_FORBIDDEN)
 
 class BaseCVUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
     staff = False
 
     def post(self, request, *args, **kwargs):
-        return generate_cv(request, staff=self.staff)
+        return Response({'error': 'CV upload is turned off.'}, status=status.HTTP_403_FORBIDDEN)
 
 
 class UploadCVView(BaseCVUploadView):
@@ -182,7 +175,7 @@ class GenerateAccountCVView(APIView):
     permission_classes = [IsAuthenticated, HasPassedTests]
 
     def post(self, request):
-        return generate_account_cv(request)
+        return Response({'error': 'CV upload is turned off.'}, status=status.HTTP_403_FORBIDDEN)
 
 
 class SubmitAssessmentView(APIView):
@@ -530,18 +523,15 @@ class PasswordResetRequestView(APIView):
             }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         email = request.data.get('email')
-        reset_url = None
 
         try:
             user = User.objects.get(email=email)
-            reset_url = send_password_reset_email(user)
+            send_password_reset_email(user)
         except User.DoesNotExist:
             # Don't leak info: respond with success anyway
             pass
 
         payload = {'message': 'If a user with this email exists, a password reset link was sent.'}
-        if settings.DEBUG and reset_url:
-            payload['reset_url'] = reset_url
         return Response(payload, status=status.HTTP_200_OK)
 
 class PasswordResetConfirmView(APIView):
@@ -723,7 +713,9 @@ class SubmitMultipleChoiceTestView(SubmitAssessmentView):
     default_answers = None
 
     def calculate_grade(self, responses):
-        correct_answers = _parse_list_setting(getattr(settings, self.answers_setting), self.default_answers)
+        correct_answers = _parse_list_setting(getattr(settings, self.answers_setting), self.default_answers or [])
+        if not correct_answers:
+            raise ValidationError("This assessment is not configured.")
         if len(responses) != len(correct_answers):
             raise ValidationError("Number of responses does not match number of correct answers")
         if any(not isinstance(value, str) or value not in {'A', 'B', 'C', 'D'} for value in responses):
@@ -734,13 +726,13 @@ class SubmitMultipleChoiceTestView(SubmitAssessmentView):
 class SubmitLiteracyTestView(SubmitMultipleChoiceTestView):
     grade_field = 'computer_literacy_grade'
     answers_setting = 'LITERACY_CORRECT_ANSWERS'
-    default_answers = ["B", "C", "C", "B", "D", "B", "B", "A", "C", "C"]
+    default_answers = None
 
 
 class SubmitLogicTestView(SubmitMultipleChoiceTestView):
     grade_field = 'problem_solving_grade'
     answers_setting = 'LOGIC_CORRECT_ANSWERS'
-    default_answers = ["B", "B", "B", "B", "A", "A", "B", "C", "C", "C"]
+    default_answers = None
 
 class PassedTestsView(APIView):
     permission_classes = [IsAuthenticated]

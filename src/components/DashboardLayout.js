@@ -11,6 +11,7 @@ import {
   toggleDashboardMenu,
 } from "../slices/dashboardMenuSlice";
 import { useTheme } from "../context/ThemeContext";
+import PageFade from "./PageFade";
 import "./dashboard.css";
 
 const DashboardLayout = () => {
@@ -173,7 +174,7 @@ const DashboardLayout = () => {
       {/* Sidebar + Content */}
       <div className="flex pt-16 flex-1">
         <main className="dashboard-main flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-[180px]">
-          {outlet}
+          <PageFade>{outlet}</PageFade>
         </main>
       </div>
     </div>
